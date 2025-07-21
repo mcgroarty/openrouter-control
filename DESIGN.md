@@ -83,6 +83,7 @@ OpenRouter Control provides granular control over individual API keys through ha
 
 - **Set Minimum Remaining**: Ensure a key has at least a specified dollar amount remaining by increasing its limit if necessary
 - **Set Maximum Remaining**: Cap a key's remaining amount by reducing its limit if the remaining amount exceeds the specified threshold
+- **Set Absolute Remaining**: Set a key's remaining amount to exactly a specified dollar amount by adjusting its limit
 
 ### Usage Examples
 
@@ -90,13 +91,16 @@ OpenRouter Control provides granular control over individual API keys through ha
 # Target a specific key by hash
 openrouter-control set-min 10 --hash abc12345
 openrouter-control set-max 50 --hash def67890
+openrouter-control set 25 --hash ghi12345
 
 # Apply to all keys
 openrouter-control set-min 5 --all
 openrouter-control set-max 100 --all
+openrouter-control set 50 --all
 
 # Preview changes without applying them
 openrouter-control set-min 15 --hash abc12345 --dry-run
+openrouter-control set 30 --hash def67890 --dry-run
 ```
 
 ## Usage
@@ -143,6 +147,12 @@ openrouter-control set-min 15 --hash abc12345 --dry-run
 - `set-max AMOUNT --all [--dry-run]`: Set maximum API key remaining amounts by reducing any remaining amounts above the specified dollar amount
   - Example: `set-max 50 --all` reduces any key remaining amounts above $50 to $50
   - Use `--dry-run` to preview changes without making them
+- `set AMOUNT --hash HASH [--dry-run]`: Set absolute API key remaining amount to exactly the specified dollar amount for the specified key
+  - Example: `set 25 --hash abc12345` sets the API key with hash abc12345 remaining amount to exactly $25
+  - Use `--dry-run` to preview changes without making them
+- `set AMOUNT --all [--dry-run]`: Set absolute API key remaining amounts to exactly the specified dollar amount for all keys
+  - Example: `set 25 --all` sets all key remaining amounts to exactly $25
+  - Use `--dry-run` to preview changes without making them
 - `reset`: Reset configuration by deleting the stored API key
 - `config-path`: Show the path to the configuration file and exit
 - `--version`: Display version information
@@ -160,10 +170,13 @@ openrouter-control remaining 10 25%  # Show keys with less than $10 OR less than
 openrouter-control remaining 5 50%   # Show keys with less than $5 OR less than 50% remaining
 openrouter-control set-min 5 --hash abc12345     # Ensure API key abc12345 has at least $5 remaining
 openrouter-control set-max 50 --hash abc12345    # Reduce API key abc12345 remaining amount to $50 if over
+openrouter-control set 25 --hash abc12345        # Set API key abc12345 remaining amount to exactly $25
 openrouter-control set-min 5 --all               # Ensure all API keys have at least $5 remaining
 openrouter-control set-max 50 --all              # Reduce any API key remaining amounts above $50 to $50
+openrouter-control set 25 --all                  # Set all API keys remaining amounts to exactly $25
 openrouter-control set-min 5 --hash abc12345 --dry-run     # Show what set-min would do without making changes
 openrouter-control set-max 50 --hash abc12345 --dry-run    # Show what set-max would do without making changes
+openrouter-control set 25 --hash abc12345 --dry-run       # Show what set would do without making changes
 openrouter-control reset             # Reset stored configuration
 openrouter-control config-path       # Show configuration file path
 ```

@@ -43,6 +43,8 @@ chmod +x openrouter-control
 - `set-min AMOUNT --all [--dry-run]` - Set minimum API key remaining amounts to ensure all keys have at least the specified dollar amount remaining
 - `set-max AMOUNT --hash HASH [--dry-run]` - Set maximum API key remaining amount by reducing the specified key's remaining amount above the specified dollar amount
 - `set-max AMOUNT --all [--dry-run]` - Set maximum API key remaining amounts by reducing any remaining amounts above the specified dollar amount
+- `set AMOUNT --hash HASH [--dry-run]` - Set absolute API key remaining amount to exactly the specified dollar amount for the specified key
+- `set AMOUNT --all [--dry-run]` - Set absolute API key remaining amounts to exactly the specified dollar amount for all keys
 - `--version` - Show version information
 - `config-path` - Display the path to the configuration file
 - `reset` - Reset configuration by deleting the stored API key
@@ -60,10 +62,13 @@ python openrouter-control remaining 10 25%  # Show keys with less than $10 OR le
 python openrouter-control remaining 5 50%   # Show keys with less than $5 OR less than 50% remaining
 python openrouter-control set-min 5 --hash abc12345          # Ensure API key abc12345 has at least $5 remaining
 python openrouter-control set-max 50 --hash abc12345         # Reduce API key abc12345 remaining amount to $50 if over
+python openrouter-control set 25 --hash abc12345            # Set API key abc12345 remaining amount to exactly $25
 python openrouter-control set-min 5 --all                    # Ensure all API keys have at least $5 remaining
 python openrouter-control set-max 50 --all                   # Reduce any API key remaining amounts above $50 to $50
+python openrouter-control set 25 --all                       # Set all API keys remaining amounts to exactly $25
 python openrouter-control set-min 5 --hash abc12345 --dry-run       # Show what set-min would do without making changes
 python openrouter-control set-max 50 --hash abc12345 --dry-run      # Show what set-max would do without making changes
+python openrouter-control set 25 --hash abc12345 --dry-run          # Show what set would do without making changes
 python openrouter-control reset             # Reset stored API key
 python openrouter-control config-path       # Show config file location
 ```
@@ -195,7 +200,7 @@ To reset your configuration (e.g., to use a different API key), use the `reset` 
 - **Usage Monitoring**: Track current usage, limits, remaining dollars, and remaining percentages
 - **Hash Display**: Shows API key hash identifiers (first 8 characters) as the leftmost column in all table views for easy identification
 - **Threshold Filtering**: Filter keys by dollar amount and/or percentage remaining using `remaining` command with OR logic for multiple thresholds
-- **API Key Management**: Set minimum remaining amounts or set maximum limits on individual keys by hash or all keys with --all flag
+- **API Key Management**: Set minimum remaining amounts, set maximum limits, or set absolute remaining amounts on individual keys by hash or all keys with --all flag
 - **Flexible Sorting**: Alphabetical by name (usage mode) or by remaining amount (remaining mode)
 - **Cross-platform Configuration Storage**: Works on Windows, macOS, and Linux
 - **Secure API Key Validation**: Validates keys before storage

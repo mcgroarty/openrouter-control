@@ -616,7 +616,8 @@ class OpenRouterControl:
             print(row)
     
     def run(self, show_info=False, show_remaining=False, remaining_dollar_threshold=None, remaining_percent_threshold=None, 
-            set_min_amount=None, set_max_amount=None, set_min_hash=None, set_max_hash=None, set_min_all=False, set_max_all=False, dry_run=False):
+            set_min_amount=None, set_max_amount=None, set_amount=None, set_min_hash=None, set_max_hash=None, set_hash=None,
+            set_min_all=False, set_max_all=False, set_all=False, dry_run=False):
         """Main application logic"""
         config = self.load_config()
         
@@ -661,13 +662,13 @@ class OpenRouterControl:
         # List API keys
         api_keys = self.list_api_keys(api_key)
         if api_keys is not None:
-            # Handle set-min and set-max operations
-            if set_min_amount is not None or set_max_amount is not None:
+            # Handle set-min, set-max, and set operations
+            if set_min_amount is not None or set_max_amount is not None or set_amount is not None:
                 adjustments = []
                 
                 # Determine target hash if specified
-                target_hash = set_min_hash if set_min_amount is not None else set_max_hash
-                apply_to_all = set_min_all if set_min_amount is not None else set_max_all
+                target_hash = set_min_hash if set_min_amount is not None else (set_max_hash if set_max_amount is not None else set_hash)
+                apply_to_all = set_min_all if set_min_amount is not None else (set_max_all if set_max_amount is not None else set_all)
                 
                 # If a specific hash is requested, verify it exists
                 if target_hash:
@@ -726,6 +727,14 @@ class OpenRouterControl:
                             new_limit = usage + set_max_amount
                             needs_update = True
                             operation_reason = f"set-max remaining to ${set_max_amount:.4f}"
+
+                    if set_amount is not None:
+                        # Set: set remaining amount to exactly set_amount
+                        remaining = max(0, old_limit - usage)
+                        if remaining != set_amount:
+                            new_limit = usage + set_amount
+                            needs_update = True
+                            operation_reason = f"set remaining to exactly ${set_amount:.4f}"
                     
                     if needs_update:
                         if dry_run:
@@ -758,6 +767,9 @@ class OpenRouterControl:
                             if set_max_amount is not None:
                                 remaining = max(0, old_limit - usage)
                                 print(f"'{name}' remaining ${remaining:.4f} is already <= ${set_max_amount:.4f}")
+                            if set_amount is not None:
+                                remaining = max(0, old_limit - usage)
+                                print(f"'{name}' already has exactly ${remaining:.4f} remaining (= ${set_amount:.4f})")
                 
                 # Display results table
                 if adjustments:
@@ -807,10 +819,13 @@ Examples:
   %(prog)s remaining 5 50%%   # Show keys with less than $5 OR less than 50%% remaining
   %(prog)s set-min 5 --hash abc12345        # Ensure API key abc12345 has at least $5 remaining
   %(prog)s set-max 50 --hash abc12345       # Reduce API key abc12345 remaining amount to $50 if over
+  %(prog)s set 25 --hash abc12345           # Set API key abc12345 remaining amount to exactly $25
   %(prog)s set-min 5 --all                  # Ensure all API keys have at least $5 remaining
   %(prog)s set-max 50 --all                 # Reduce any API key remaining amounts above $50 to $50
+  %(prog)s set 25 --all                     # Set all API keys remaining amounts to exactly $25
   %(prog)s set-min 5 --hash abc12345 --dry-run     # Show what set-min would do without making changes
   %(prog)s set-max 50 --hash abc12345 --dry-run    # Show what set-max would do without making changes
+  %(prog)s set 25 --hash abc12345 --dry-run        # Show what set would do without making changes
   %(prog)s reset             # Reset configuration (delete stored API key)
   %(prog)s config-path       # Show configuration file path
         ''',
@@ -848,6 +863,13 @@ Examples:
     set_max_parser.add_argument('--hash', help='API key hash (first 8 characters) to operate on')
     set_max_parser.add_argument('--all', action='store_true', help='Apply to all API keys (required if --hash is not specified)')
     set_max_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
+
+    # Set command
+    set_parser = subparsers.add_parser('set', help='Set absolute API key remaining amounts to the specified dollar amount')
+    set_parser.add_argument('amount', type=float, help='Dollar amount (e.g., "5" or "5.00")')
+    set_parser.add_argument('--hash', help='API key hash (first 8 characters) to operate on')
+    set_parser.add_argument('--all', action='store_true', help='Apply to all API keys (required if --hash is not specified)')
+    set_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
     
     parser.add_argument(
         '--version',
@@ -877,10 +899,13 @@ Examples:
     show_remaining = args.command == 'remaining'
     set_min_amount = getattr(args, 'amount', None) if args.command == 'set-min' else None
     set_max_amount = getattr(args, 'amount', None) if args.command == 'set-max' else None
+    set_amount = getattr(args, 'amount', None) if args.command == 'set' else None
     set_min_hash = getattr(args, 'hash', None) if args.command == 'set-min' else None
     set_max_hash = getattr(args, 'hash', None) if args.command == 'set-max' else None
+    set_hash = getattr(args, 'hash', None) if args.command == 'set' else None
     set_min_all = getattr(args, 'all', False) if args.command == 'set-min' else False
     set_max_all = getattr(args, 'all', False) if args.command == 'set-max' else False
+    set_all = getattr(args, 'all', False) if args.command == 'set' else False
     dry_run = getattr(args, 'dry_run', False)
     
     # Parse remaining thresholds if provided
@@ -911,7 +936,7 @@ Examples:
                     print(f"Error: Invalid dollar value '{threshold_str}'. Please use a number.")
                     sys.exit(1)
     
-    # Validate set-min/set-max amounts
+    # Validate set-min/set-max/set amounts
     if set_min_amount is not None and set_min_amount <= 0:
         print("Error: Set-min amount must be positive.")
         sys.exit(1)
@@ -919,8 +944,12 @@ Examples:
     if set_max_amount is not None and set_max_amount <= 0:
         print("Error: Set-max amount must be positive.")
         sys.exit(1)
+
+    if set_amount is not None and set_amount <= 0:
+        print("Error: Set amount must be positive.")
+        sys.exit(1)
     
-    # Validate set-min/set-max arguments
+    # Validate set-min/set-max/set arguments
     if set_min_amount is not None:
         if not set_min_all and not set_min_hash:
             print("Error: set-min requires either a hash or --all flag.")
@@ -942,16 +971,27 @@ Examples:
         if set_max_hash and len(set_max_hash) != 8:
             print("Error: Hash must be exactly 8 characters.")
             sys.exit(1)
+
+    if set_amount is not None:
+        if not set_all and not set_hash:
+            print("Error: set requires either a hash or --all flag.")
+            sys.exit(1)
+        if set_all and set_hash:
+            print("Error: set cannot use both hash and --all flag.")
+            sys.exit(1)
+        if set_hash and len(set_hash) != 8:
+            print("Error: Hash must be exactly 8 characters.")
+            sys.exit(1)
     
-    if dry_run and not (set_min_amount is not None or set_max_amount is not None):
-        print("Error: --dry-run can only be used with set-min or set-max commands.")
+    if dry_run and not (set_min_amount is not None or set_max_amount is not None or set_amount is not None):
+        print("Error: --dry-run can only be used with set-min, set-max, or set commands.")
         sys.exit(1)
     # Normal operation
     try:
         app.run(show_info=show_info, show_remaining=show_remaining, remaining_dollar_threshold=remaining_dollar_threshold, 
                 remaining_percent_threshold=remaining_percent_threshold, set_min_amount=set_min_amount, set_max_amount=set_max_amount,
-                set_min_hash=set_min_hash, set_max_hash=set_max_hash, set_min_all=set_min_all, set_max_all=set_max_all,
-                dry_run=dry_run)
+                set_amount=set_amount, set_min_hash=set_min_hash, set_max_hash=set_max_hash, set_hash=set_hash,
+                set_min_all=set_min_all, set_max_all=set_max_all, set_all=set_all, dry_run=dry_run)
     except KeyboardInterrupt:
         print("\nOperation cancelled by user.")
         sys.exit(0)
