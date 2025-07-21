@@ -396,14 +396,14 @@ class OpenRouterControl:
             
             # Usage and limits
             if 'usage' in data:
-                print(f"Usage: ${data['usage']:.4f}")
+                print(f"Usage: ${data['usage']:.2f}")
             
             if 'limit' in data:
                 limit = data['limit']
                 if limit is None:
                     print("Spending Limit: No limit")
                 else:
-                    print(f"Spending Limit: ${limit:.4f}")
+                    print(f"Spending Limit: ${limit:.2f}")
                     # Calculate and show remaining if there's a limit
                     if 'usage' in data:
                         remaining = limit - data['usage']
@@ -411,7 +411,7 @@ class OpenRouterControl:
             
             # Show limit_remaining if it's different from calculated value
             if 'limit_remaining' in data and data['limit_remaining'] is not None:
-                print(f"Limit Remaining (API): ${data['limit_remaining']:.4f}")
+                print(f"Limit Remaining (API): ${data['limit_remaining']:.2f}")
             
             # Account tier
             if 'is_free_tier' in data:
@@ -461,13 +461,13 @@ class OpenRouterControl:
                 masked_key = f"{key[:8]}...{key[-4:]}" if len(key) > 12 else "***"
                 print(f"  Key: {masked_key}")
             if 'usage' in key_info:
-                print(f"  Usage: ${key_info['usage']:.4f}")
+                print(f"  Usage: ${key_info['usage']:.2f}")
             if 'limit' in key_info:
                 limit = key_info['limit']
                 if limit is None:
                     print("  Limit: No limit")
                 else:
-                    print(f"  Limit: ${limit:.4f}")
+                    print(f"  Limit: ${limit:.2f}")
             if 'is_free_tier' in key_info:
                 print(f"  Free Tier: {'Yes' if key_info['is_free_tier'] else 'No'}")
             if 'rate_limit' in key_info:
@@ -506,22 +506,22 @@ class OpenRouterControl:
                 hash_value = hash_value[:8]
             
             # Format the data
-            usage_str = f"${usage:.4f}"
+            usage_str = f"${usage:.2f}"
             
             if limit is None:
                 limit_str = "No limit"
                 remaining_str = "N/A"
                 percent_str = "N/A"
             else:
-                limit_str = f"${limit:.4f}"
+                limit_str = f"${limit:.2f}"
                 remaining_dollars = max(0, limit - usage)
-                remaining_str = f"${remaining_dollars:.4f}"
+                remaining_str = f"${remaining_dollars:.2f}"
                 if limit > 0:
                     remaining_percent = ((limit - usage) / limit) * 100
                     remaining_percent = max(0, remaining_percent)
-                    percent_str = f"{remaining_percent:.2f}%"
+                    percent_str = f"{remaining_percent:.0f}%"
                 else:
-                    percent_str = "0.00%"
+                    percent_str = "0%"
             
             formatted_data.append({
                 'name': name,
@@ -618,23 +618,23 @@ class OpenRouterControl:
                 hash_value = hash_value[:8]
             
             # Format the data
-            usage_str = f"${usage:.4f}"
-            old_limit_str = f"${old_limit:.4f}"
-            new_limit_str = f"${new_limit:.4f}"
+            usage_str = f"${usage:.2f}"
+            old_limit_str = f"${old_limit:.2f}"
+            new_limit_str = f"${new_limit:.2f}"
             remaining_dollars = max(0, new_limit - usage)
-            remaining_str = f"${remaining_dollars:.4f}"
+            remaining_str = f"${remaining_dollars:.2f}"
             
             if new_limit > 0:
                 remaining_percent = ((new_limit - usage) / new_limit) * 100
                 remaining_percent = max(0, remaining_percent)
-                percent_str = f"{remaining_percent:.2f}%"
+                percent_str = f"{remaining_percent:.0f}%"
             else:
-                percent_str = "0.00%"
+                percent_str = "0%"
             
             if adjustment_amount >= 0:
-                adjustment_str = f"+${adjustment_amount:.4f}"
+                adjustment_str = f"+${adjustment_amount:.2f}"
             else:
-                adjustment_str = f"-${abs(adjustment_amount):.4f}"
+                adjustment_str = f"-${abs(adjustment_amount):.2f}"
             
             formatted_data.append({
                 'name': name,
@@ -709,10 +709,11 @@ class OpenRouterControl:
                   f"{data['adjustment_str']:<{adjustment_width}}")
             print(row)
     
-    def display_remaining_table(self, api_keys: list, dollar_threshold=None, percent_threshold=None):
+    def display_remaining_table(self, api_keys: list, dollar_threshold=None, percent_threshold=None, quiet=False):
         """Display API keys filtered and sorted by remaining amount"""
         if not api_keys:
-            print("No API keys found.")
+            if not quiet:
+                print("No API keys found.")
             return
         
         # First, filter keys that have limits and calculate remaining amounts
@@ -750,17 +751,18 @@ class OpenRouterControl:
                 })
         
         if not filtered_keys:
-            threshold_parts = []
-            if dollar_threshold is not None:
-                threshold_parts.append(f"${dollar_threshold:.4f}")
-            if percent_threshold is not None:
-                threshold_parts.append(f"{percent_threshold}%")
-            
-            if threshold_parts:
-                threshold_str = " OR ".join(threshold_parts)
-                print(f"No API keys found with less than {threshold_str} remaining.")
-            else:
-                print("No API keys found with usage limits.")
+            if not quiet:
+                threshold_parts = []
+                if dollar_threshold is not None:
+                    threshold_parts.append(f"${dollar_threshold:.2f}")
+                if percent_threshold is not None:
+                    threshold_parts.append(f"{percent_threshold}%")
+                
+                if threshold_parts:
+                    threshold_str = " OR ".join(threshold_parts)
+                    print(f"No API keys found with less than {threshold_str} remaining.")
+                else:
+                    print("No API keys found with usage limits.")
             return
         
         # Sort by dollars remaining (descending)
@@ -794,10 +796,10 @@ class OpenRouterControl:
                 hash_value = hash_value[:8]
             
             # Format the data
-            usage_str = f"${usage:.4f}"
-            limit_str = f"${limit:.4f}"
-            remaining_str = f"${remaining_dollars:.4f}"
-            percent_str = f"{remaining_percent:.2f}%"
+            usage_str = f"${usage:.2f}"
+            limit_str = f"${limit:.2f}"
+            remaining_str = f"${remaining_dollars:.2f}"
+            percent_str = f"{remaining_percent:.0f}%"
             
             formatted_data.append({
                 'name': name,
@@ -860,7 +862,7 @@ class OpenRouterControl:
             row = f"{hash_value:<{hash_width}} | {name:<{name_width}} | {data['usage_str']:<{usage_width}} | {data['limit_str']:<{limit_width}} | {data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}}"
             print(row)
     
-    def run(self, show_info=False, show_audit=False, audit_dollar_threshold=None, audit_percent_threshold=None, 
+    def run(self, show_info=False, show_audit=False, audit_dollar_threshold=None, audit_percent_threshold=None, audit_quiet=False,
             set_min_amount=None, set_max_amount=None, set_amount=None, set_min_hash=None, set_max_hash=None, set_hash=None,
             set_min_all=False, set_max_all=False, set_all=False, dry_run=False, create_name=None, create_amount=None,
             delete_hash=None, ignore_insecure_permissions=False):
@@ -968,7 +970,7 @@ class OpenRouterControl:
                 key_limit = key_to_delete.get('limit')
                 
                 print(f"Deleting API key '{key_name}' (hash: {key_hash[:8]})...")
-                print(f"Final usage: ${key_usage:.4f}" + (f" / ${key_limit:.4f}" if key_limit else " (unlimited)"))
+                print(f"Final usage: ${key_usage:.2f}" + (f" / ${key_limit:.2f}" if key_limit else " (unlimited)"))
                 
                 if self.delete_api_key(api_key, key_hash):
                     print(f"✓ Successfully deleted API key '{key_name}'")
@@ -1033,30 +1035,33 @@ class OpenRouterControl:
                     if set_min_amount is not None:
                         # Set-min: ensure remaining amount is at least set_min_amount
                         remaining = max(0, old_limit - usage)
-                        if remaining < set_min_amount:
-                            new_limit = usage + set_min_amount
+                        # Round for precise comparison
+                        if round(remaining, 2) < round(set_min_amount, 2):
+                            new_limit = round(usage + set_min_amount, 2)
                             needs_update = True
-                            operation_reason = f"set-min to ensure ${set_min_amount:.4f} remaining"
+                            operation_reason = f"set-min to ensure ${set_min_amount:.2f} remaining"
                     
                     if set_max_amount is not None:
                         # Set-max: reduce remaining amount if over the set_max_amount
                         remaining = max(0, old_limit - usage)
-                        if remaining > set_max_amount:
-                            new_limit = usage + set_max_amount
+                        # Round for precise comparison
+                        if round(remaining, 2) > round(set_max_amount, 2):
+                            new_limit = round(usage + set_max_amount, 2)
                             needs_update = True
-                            operation_reason = f"set-max remaining to ${set_max_amount:.4f}"
+                            operation_reason = f"set-max remaining to ${set_max_amount:.2f}"
 
                     if set_amount is not None:
                         # Set: set remaining amount to exactly set_amount
                         remaining = max(0, old_limit - usage)
-                        if remaining != set_amount:
-                            new_limit = usage + set_amount
+                        # Compare rounded values to avoid floating-point precision issues
+                        if round(remaining, 2) != round(set_amount, 2):
+                            new_limit = round(usage + set_amount, 2)
                             needs_update = True
-                            operation_reason = f"set remaining to exactly ${set_amount:.4f}"
+                            operation_reason = f"set remaining to exactly ${set_amount:.2f}"
                     
                     if needs_update:
                         if dry_run:
-                            print(f"WOULD UPDATE '{name}' limit from ${old_limit:.4f} to ${new_limit:.4f} ({operation_reason})")
+                            print(f"WOULD UPDATE '{name}' limit from ${old_limit:.2f} to ${new_limit:.2f} ({operation_reason})")
                             adjustments.append({
                                 'name': name,
                                 'usage': usage,
@@ -1065,7 +1070,7 @@ class OpenRouterControl:
                                 'hash': key_info.get('hash', 'N/A')
                             })
                         else:
-                            print(f"Updating '{name}' limit from ${old_limit:.4f} to ${new_limit:.4f}...")
+                            print(f"Updating '{name}' limit from ${old_limit:.2f} to ${new_limit:.2f}...")
                             if self.update_api_key_limit(api_key, key_info['hash'], new_limit):
                                 adjustments.append({
                                     'name': name,
@@ -1081,13 +1086,13 @@ class OpenRouterControl:
                         if not dry_run:
                             if set_min_amount is not None:
                                 remaining = max(0, old_limit - usage)
-                                print(f"'{name}' already has ${remaining:.4f} remaining (>= ${set_min_amount:.4f})")
+                                print(f"'{name}' already has ${remaining:.2f} remaining (>= ${set_min_amount:.2f})")
                             if set_max_amount is not None:
                                 remaining = max(0, old_limit - usage)
-                                print(f"'{name}' remaining ${remaining:.4f} is already <= ${set_max_amount:.4f}")
+                                print(f"'{name}' remaining ${remaining:.2f} is already <= ${set_max_amount:.2f}")
                             if set_amount is not None:
                                 remaining = max(0, old_limit - usage)
-                                print(f"'{name}' already has exactly ${remaining:.4f} remaining (= ${set_amount:.4f})")
+                                print(f"'{name}' already has exactly ${remaining:.2f} remaining (= ${set_amount:.2f})")
                 
                 # Display results table
                 if adjustments:
@@ -1104,7 +1109,7 @@ class OpenRouterControl:
                     
             elif show_audit:
                 # Show audit table
-                self.display_remaining_table(api_keys, audit_dollar_threshold, audit_percent_threshold)
+                self.display_remaining_table(api_keys, audit_dollar_threshold, audit_percent_threshold, audit_quiet)
             elif show_info:
                 # Display account information
                 account_info = self.get_account_info(api_key)
@@ -1170,6 +1175,7 @@ Examples:
     # Audit command
     audit_parser = subparsers.add_parser('audit', help='Show keys sorted by remaining amount')
     audit_parser.add_argument('thresholds', nargs='*', help='Thresholds (e.g., "10" for $10, "25%%" for 25%%). Multiple thresholds create a superset.')
+    audit_parser.add_argument('--quiet', action='store_true', help='Show no output if no keys satisfy criteria')
     
     # Create command
     create_parser = subparsers.add_parser('create', help='Create a new API key with specified name and budget')
@@ -1251,6 +1257,7 @@ Examples:
     # Parse audit thresholds if provided
     audit_dollar_threshold = None
     audit_percent_threshold = None
+    audit_quiet = getattr(args, 'quiet', False) if args.command == 'audit' else False
     
     if show_audit and hasattr(args, 'thresholds') and args.thresholds:
         for threshold_str in args.thresholds:
@@ -1282,6 +1289,8 @@ Examples:
         if not is_valid:
             print(f"Error: {error_msg}")
             sys.exit(1)
+        # Round to 2 decimal places to match API requirements
+        create_amount = round(create_amount, 2)
     
     if create_name is not None:
         is_valid, error_msg = app.validate_key_name(create_name)
@@ -1302,18 +1311,24 @@ Examples:
         if not is_valid:
             print(f"Error: Set-min {error_msg.lower()}")
             sys.exit(1)
+        # Round to 2 decimal places to match API requirements
+        set_min_amount = round(set_min_amount, 2)
         
     if set_max_amount is not None:
         is_valid, error_msg = app.validate_limit_amount(set_max_amount)
         if not is_valid:
             print(f"Error: Set-max {error_msg.lower()}")
             sys.exit(1)
+        # Round to 2 decimal places to match API requirements
+        set_max_amount = round(set_max_amount, 2)
 
     if set_amount is not None:
         is_valid, error_msg = app.validate_limit_amount(set_amount)
         if not is_valid:
             print(f"Error: Set {error_msg.lower()}")
             sys.exit(1)
+        # Round to 2 decimal places to match API requirements
+        set_amount = round(set_amount, 2)
     
     # Validate set-min/set-max/set arguments
     if set_min_amount is not None:
@@ -1370,7 +1385,7 @@ Examples:
     # Normal operation
     try:
         app.run(show_info=show_info, show_audit=show_audit, audit_dollar_threshold=audit_dollar_threshold, 
-                audit_percent_threshold=audit_percent_threshold, set_min_amount=set_min_amount, set_max_amount=set_max_amount,
+                audit_percent_threshold=audit_percent_threshold, audit_quiet=audit_quiet, set_min_amount=set_min_amount, set_max_amount=set_max_amount,
                 set_amount=set_amount, set_min_hash=set_min_hash, set_max_hash=set_max_hash, set_hash=set_hash,
                 set_min_all=set_min_all, set_max_all=set_max_all, set_all=set_all, dry_run=dry_run,
                 create_name=create_name, create_amount=create_amount, delete_hash=delete_hash,
