@@ -95,8 +95,8 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 - `reload AMOUNT [--dry-run]`: Reload API keys to ensure they have at least the specified dollar amount remaining
   - Example: `reload 5` ensures all keys have at least $5 remaining
   - Use `--dry-run` to preview changes without making them
-- `limit AMOUNT [--dry-run]`: Limit API keys by reducing any limits above the specified dollar amount
-  - Example: `limit 50` reduces any key limits above $50 to $50
+- `limit AMOUNT [--dry-run]`: Limit API keys by reducing any remaining amounts above the specified dollar amount
+  - Example: `limit 50` reduces any key remaining amounts above $50 to $50
   - Use `--dry-run` to preview changes without making them
 - `reset`: Reset configuration by deleting the stored API key
 - `config-path`: Show the path to the configuration file and exit
@@ -112,7 +112,7 @@ openrouter-control remaining         # Show all keys with limits, sorted by doll
 openrouter-control remaining 10      # Show keys with less than $10 remaining
 openrouter-control remaining 25%     # Show keys with less than 25% remaining
 openrouter-control reload 5          # Ensure all API keys have at least $5 remaining
-openrouter-control limit 50          # Reduce any API key limits above $50 to $50
+openrouter-control limit 50          # Reduce any API key remaining amounts above $50 to $50
 openrouter-control reload 5 --dry-run      # Show what reload 5 would do without making changes
 openrouter-control limit 50 --dry-run      # Show what limit 50 would do without making changes
 openrouter-control reset             # Reset stored configuration

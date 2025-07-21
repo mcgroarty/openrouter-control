@@ -629,11 +629,12 @@ class OpenRouterControl:
                             operation_reason = f"reload to ensure ${reload_amount:.4f} remaining"
                     
                     if limit_amount is not None:
-                        # Limit: reduce if over the limit_amount
-                        if old_limit > limit_amount:
-                            new_limit = limit_amount
+                        # Limit: reduce remaining amount if over the limit_amount
+                        remaining = max(0, old_limit - usage)
+                        if remaining > limit_amount:
+                            new_limit = usage + limit_amount
                             needs_update = True
-                            operation_reason = f"limit cap at ${limit_amount:.4f}"
+                            operation_reason = f"limit remaining to ${limit_amount:.4f}"
                     
                     if needs_update:
                         if dry_run:
@@ -662,7 +663,8 @@ class OpenRouterControl:
                                 remaining = max(0, old_limit - usage)
                                 print(f"'{name}' already has ${remaining:.4f} remaining (>= ${reload_amount:.4f})")
                             if limit_amount is not None:
-                                print(f"'{name}' limit ${old_limit:.4f} is already <= ${limit_amount:.4f}")
+                                remaining = max(0, old_limit - usage)
+                                print(f"'{name}' remaining ${remaining:.4f} is already <= ${limit_amount:.4f}")
                 
                 # Display results table
                 if adjustments:
@@ -709,29 +711,7 @@ Examples:
   %(prog)s remaining 10      # Show keys with less than $10 remaining
   %(prog)s remaining 25%%     # Show keys with less than 25%% remaining
   %(prog)s reload 5          # Ensure all API keys have at least $5 remaining
-  %(prog)s limit 50          # Reduce any API key limits above $50 to $50
-  %(prog)s reload 5 --dry-run      # Show what reload 5 would do without making changes
-  %(prog)s limit 50 --dry-run      # Show what limit 50 would do without making changes
-  %(prog)s reset             # Reset configuration (delete stored API key)
-  %(prog)s config-path       # Show configuration file path
-        ''',
-        formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    
-def main():
-    """Entry point"""
-    parser = argparse.ArgumentParser(
-        description='OpenRouter Control - Command-line tool for managing OpenRouter API keys',
-        epilog='''
-Examples:
-  %(prog)s                   # Show compact usage table for all API keys (default)
-  %(prog)s usage             # Show compact usage table for all API keys (same as default)
-  %(prog)s info              # Show detailed account info and API key details
-  %(prog)s remaining         # Show all keys with limits, sorted by dollars remaining (descending)
-  %(prog)s remaining 10      # Show keys with less than $10 remaining
-  %(prog)s remaining 25%%     # Show keys with less than 25%% remaining
-  %(prog)s reload 5          # Ensure all API keys have at least $5 remaining
-  %(prog)s limit 50          # Reduce any API key limits above $50 to $50
+  %(prog)s limit 50          # Reduce any API key remaining amounts above $50 to $50
   %(prog)s reload 5 --dry-run      # Show what reload 5 would do without making changes
   %(prog)s limit 50 --dry-run      # Show what limit 50 would do without making changes
   %(prog)s reset             # Reset configuration (delete stored API key)
@@ -764,8 +744,8 @@ Examples:
     reload_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
     
     # Limit command
-    limit_parser = subparsers.add_parser('limit', help='Limit API keys by reducing any limits above the specified dollar amount')
-    limit_parser.add_argument('amount', type=float, help='Dollar amount (e.g., "50" or "50.00")')
+    limit_parser = subparsers.add_parser('limit', help='Limit API keys by reducing any remaining amounts above the specified dollar amount')
+    limit_parser.add_argument('amount', type=float, help='Dollar amount (e.g., "5" or "5.00")')
     limit_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
     
     parser.add_argument(

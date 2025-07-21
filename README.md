@@ -37,7 +37,7 @@ chmod +x openrouter-control
   - Multi-line format providing complete metadata for each key
 - `remaining [THRESHOLD]` - Show keys sorted by remaining amount with optional threshold filtering
 - `reload AMOUNT [--dry-run]` - Reload API keys to ensure they have at least the specified dollar amount remaining
-- `limit AMOUNT [--dry-run]` - Limit API keys by reducing any limits above the specified dollar amount
+- `limit AMOUNT [--dry-run]` - Limit API keys by reducing any remaining amounts above the specified dollar amount
 - `--version` - Show version information
 - `config-path` - Display the path to the configuration file
 - `reset` - Reset configuration by deleting the stored API key
@@ -52,7 +52,7 @@ python openrouter-control remaining         # Show all keys with limits, sorted 
 python openrouter-control remaining 10      # Show keys with less than $10 remaining
 python openrouter-control remaining 25%     # Show keys with less than 25% remaining
 python openrouter-control reload 5          # Ensure all API keys have at least $5 remaining
-python openrouter-control limit 50          # Reduce any API key limits above $50 to $50
+python openrouter-control limit 50          # Reduce any API key remaining amounts above $50 to $50
 python openrouter-control reload 5 --dry-run      # Show what reload 5 would do without making changes
 python openrouter-control limit 50 --dry-run      # Show what limit 50 would do without making changes
 python openrouter-control reset             # Reset stored API key
