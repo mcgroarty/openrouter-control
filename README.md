@@ -39,6 +39,14 @@ chmod +x openrouter-control
   - Support for multiple threshold types: dollar amounts and percentages
   - Use OR logic: show keys matching either threshold (creates a superset)
   - Maximum one dollar threshold and one percentage threshold allowed
+- `create NAME AMOUNT` - Create a new API key with the specified name and dollar amount budget
+  - Returns the full API key value in the terminal for immediate use
+  - Displays security warnings about handling the key cautiously and storing it securely
+  - Shows the new key's hash identifier for future management operations
+- `delete HASH_PREFIX` - Delete the API key with the specified 8-character hash prefix
+  - Aborts if the hash prefix matches multiple keys, displaying all matching keys in table format
+  - Requires exact 8-character hash prefix to prevent accidental deletions
+  - Shows confirmation of successful deletion including key name and final usage statistics
 - `set-min AMOUNT --hash HASH [--dry-run]` - Set minimum API key remaining amount to ensure the specified key has at least the specified dollar amount remaining
 - `set-min AMOUNT --all [--dry-run]` - Set minimum API key remaining amounts to ensure all keys have at least the specified dollar amount remaining
 - `set-max AMOUNT --hash HASH [--dry-run]` - Set maximum API key remaining amount by reducing the specified key's remaining amount above the specified dollar amount
@@ -60,6 +68,8 @@ chmod +x openrouter-control
 ./openrouter-control audit 25%     # Show keys with less than 25% remaining
 ./openrouter-control audit 10 25%  # Show keys with less than $10 OR less than 25% remaining
 ./openrouter-control audit 5 50%   # Show keys with less than $5 OR less than 50% remaining
+./openrouter-control create "My Project Key" 100        # Create new API key with $100 budget
+./openrouter-control delete abc12345                    # Delete API key with hash starting abc12345
 ./openrouter-control set-min 5 --hash abc12345          # Ensure API key abc12345 has at least $5 remaining
 ./openrouter-control set-max 50 --hash abc12345         # Reduce API key abc12345 remaining amount to $50 if over
 ./openrouter-control set 25 --hash abc12345            # Set API key abc12345 remaining amount to exactly $25
@@ -72,6 +82,39 @@ chmod +x openrouter-control
 ./openrouter-control reset             # Reset stored API key
 ./openrouter-control config-path       # Show config file location
 ```
+
+### Key Lifecycle Management
+
+#### Creating API Keys
+
+The `create` command allows you to create new API keys with specified names and budgets:
+
+```bash
+./openrouter-control create "Development Key" 25
+./openrouter-control create "Production API" 500
+```
+
+**Security Considerations:**
+
+- The full API key value is displayed only once during creation
+- Store the key securely in your application or password manager
+- Do not share the key or include it in version control
+- Use the 8-character hash identifier for future management operations
+
+#### Deleting API Keys
+
+The `delete` command removes API keys using their 8-character hash prefix:
+
+```bash
+./openrouter-control delete abc12345
+```
+
+**Safety Features:**
+
+- Requires exact 8-character hash prefix to prevent accidental deletions
+- Aborts if multiple keys match the prefix, showing all matching keys in table format
+- Displays confirmation with key name and final usage statistics
+- Cannot be undone, so use with caution
 
 ### Display Modes
 

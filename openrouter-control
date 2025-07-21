@@ -125,6 +125,55 @@ class OpenRouterControl:
             print(f"Error connecting to OpenRouter: {e}")
             return False
     
+    def create_api_key(self, provisioning_key: str, name: str, limit: float) -> Optional[Dict[str, Any]]:
+        """Create a new API key with the specified name and limit"""
+        headers = {
+            "Authorization": f"Bearer {provisioning_key}",
+            "Content-Type": "application/json"
+        }
+        
+        data = {
+            "name": name,
+            "limit": limit
+        }
+        
+        try:
+            response = requests.post(f"{self.base_url}/keys", headers=headers, json=data)
+            if response.status_code in [200, 201]:  # Accept both 200 and 201 for successful creation
+                return response.json()
+            else:
+                print(f"Error creating API key: HTTP {response.status_code}")
+                if response.status_code == 403:
+                    print("Permission denied. Ensure you're using a provisioning key.")
+                elif response.status_code == 400:
+                    print("Bad request. Check the name and limit values.")
+                return None
+        except requests.RequestException as e:
+            print(f"Error connecting to OpenRouter: {e}")
+            return None
+    
+    def delete_api_key(self, provisioning_key: str, key_id: str) -> bool:
+        """Delete an API key by its ID"""
+        headers = {
+            "Authorization": f"Bearer {provisioning_key}",
+            "Content-Type": "application/json"
+        }
+        
+        try:
+            response = requests.delete(f"{self.base_url}/keys/{key_id}", headers=headers)
+            if response.status_code == 200:
+                return True
+            else:
+                print(f"Error deleting API key: HTTP {response.status_code}")
+                if response.status_code == 404:
+                    print("API key not found.")
+                elif response.status_code == 403:
+                    print("Permission denied. Ensure you're using a provisioning key.")
+                return False
+        except requests.RequestException as e:
+            print(f"Error connecting to OpenRouter: {e}")
+            return False
+    
     def prompt_for_api_key(self) -> str:
         """Prompt user for OpenRouter provisioning key"""
         print("No OpenRouter provisioning key found in configuration.")
@@ -617,7 +666,8 @@ class OpenRouterControl:
     
     def run(self, show_info=False, show_audit=False, audit_dollar_threshold=None, audit_percent_threshold=None, 
             set_min_amount=None, set_max_amount=None, set_amount=None, set_min_hash=None, set_max_hash=None, set_hash=None,
-            set_min_all=False, set_max_all=False, set_all=False, dry_run=False):
+            set_min_all=False, set_max_all=False, set_all=False, dry_run=False, create_name=None, create_amount=None,
+            delete_hash=None):
         """Main application logic"""
         config = self.load_config()
         
@@ -658,6 +708,75 @@ class OpenRouterControl:
                 print("Please delete the config file and run again to enter a new key.")
                 print(f"Config file location: {self.config_file}")
                 sys.exit(1)
+        
+        # Handle create operation
+        if create_name is not None and create_amount is not None:
+            print(f"Creating new API key '{create_name}' with ${create_amount:.2f} budget...")
+            result = self.create_api_key(api_key, create_name, create_amount)
+            if result:
+                # Extract key data and actual API key
+                key_data = result.get('data', {})
+                actual_key = result.get('key', 'N/A')  # Key is at root level
+                
+                print("\n" + "="*60)
+                print("✓ API KEY CREATED SUCCESSFULLY")
+                print("="*60)
+                print(f"Name: {key_data.get('name', 'N/A')}")
+                print(f"Hash: {key_data.get('hash', 'N/A')[:8] if key_data.get('hash') else 'N/A'}")
+                print(f"Budget: ${create_amount:.2f}")
+                print(f"API Key: {actual_key}")
+                print("="*60)
+                print("\n⚠️  SECURITY WARNING:")
+                print("• This is the ONLY time you will see the full API key")
+                print("• Store it securely in your application or password manager")
+                print("• Do NOT share this key or include it in version control")
+                print("• Use the hash identifier for future management operations")
+                print("="*60)
+            else:
+                print("Failed to create API key.")
+                sys.exit(1)
+            return
+        
+        # Handle delete operation
+        if delete_hash is not None:
+            # List keys first to find matches
+            temp_api_keys = self.list_api_keys(api_key)
+            if temp_api_keys is None:
+                print("Error: Unable to retrieve API keys list.")
+                sys.exit(1)
+            
+            # Find matching keys
+            matching_keys = []
+            for key_info in temp_api_keys:
+                if key_info.get('hash', '').startswith(delete_hash):
+                    matching_keys.append(key_info)
+            
+            if len(matching_keys) == 0:
+                print(f"Error: No API key found with hash starting with '{delete_hash}'")
+                sys.exit(1)
+            elif len(matching_keys) > 1:
+                print(f"Error: Multiple API keys match hash prefix '{delete_hash}'")
+                print("Matching keys:")
+                self.display_usage_table(matching_keys)
+                print(f"\nPlease use a more specific hash prefix to uniquely identify the key.")
+                sys.exit(1)
+            else:
+                # Exactly one match, proceed with deletion
+                key_to_delete = matching_keys[0]
+                key_name = key_to_delete.get('name', 'Unnamed')
+                key_hash = key_to_delete.get('hash', 'N/A')
+                key_usage = key_to_delete.get('usage', 0.0)
+                key_limit = key_to_delete.get('limit')
+                
+                print(f"Deleting API key '{key_name}' (hash: {key_hash[:8]})...")
+                print(f"Final usage: ${key_usage:.4f}" + (f" / ${key_limit:.4f}" if key_limit else " (unlimited)"))
+                
+                if self.delete_api_key(api_key, key_hash):
+                    print(f"✓ Successfully deleted API key '{key_name}'")
+                else:
+                    print(f"✗ Failed to delete API key '{key_name}'")
+                    sys.exit(1)
+            return
         
         # List API keys
         api_keys = self.list_api_keys(api_key)
@@ -817,6 +936,8 @@ Examples:
   %(prog)s audit 25%%     # Show keys with less than 25%% remaining
   %(prog)s audit 10 25%%  # Show keys with less than $10 OR less than 25%% remaining
   %(prog)s audit 5 50%%   # Show keys with less than $5 OR less than 50%% remaining
+  %(prog)s create "My Project Key" 100      # Create new API key with $100 budget
+  %(prog)s delete abc12345                  # Delete API key with hash starting abc12345
   %(prog)s set-min 5 --hash abc12345        # Ensure API key abc12345 has at least $5 remaining
   %(prog)s set-max 50 --hash abc12345       # Reduce API key abc12345 remaining amount to $50 if over
   %(prog)s set 25 --hash abc12345           # Set API key abc12345 remaining amount to exactly $25
@@ -843,6 +964,15 @@ Examples:
     # Audit command
     audit_parser = subparsers.add_parser('audit', help='Show keys sorted by remaining amount')
     audit_parser.add_argument('thresholds', nargs='*', help='Thresholds (e.g., "10" for $10, "25%%" for 25%%). Multiple thresholds create a superset.')
+    
+    # Create command
+    create_parser = subparsers.add_parser('create', help='Create a new API key with specified name and budget')
+    create_parser.add_argument('name', help='Name for the new API key')
+    create_parser.add_argument('amount', type=float, help='Dollar amount budget for the new API key')
+    
+    # Delete command
+    delete_parser = subparsers.add_parser('delete', help='Delete an API key by hash prefix')
+    delete_parser.add_argument('hash_prefix', help='8-character hash prefix of the API key to delete')
     
     # Reset command
     reset_parser = subparsers.add_parser('reset', help='Reset configuration by deleting the stored API key')
@@ -897,6 +1027,9 @@ Examples:
     # Set up arguments for the main run method
     show_info = args.command == 'info'
     show_audit = args.command == 'audit'
+    create_name = getattr(args, 'name', None) if args.command == 'create' else None
+    create_amount = getattr(args, 'amount', None) if args.command == 'create' else None
+    delete_hash = getattr(args, 'hash_prefix', None) if args.command == 'delete' else None
     set_min_amount = getattr(args, 'amount', None) if args.command == 'set-min' else None
     set_max_amount = getattr(args, 'amount', None) if args.command == 'set-max' else None
     set_amount = getattr(args, 'amount', None) if args.command == 'set' else None
@@ -935,6 +1068,20 @@ Examples:
                 except ValueError:
                     print(f"Error: Invalid dollar value '{threshold_str}'. Please use a number.")
                     sys.exit(1)
+    
+    # Validate create command
+    if create_amount is not None and create_amount <= 0:
+        print("Error: Create amount must be positive.")
+        sys.exit(1)
+    
+    if create_name is not None and not create_name.strip():
+        print("Error: Create name cannot be empty.")
+        sys.exit(1)
+    
+    # Validate delete command
+    if delete_hash is not None and len(delete_hash) != 8:
+        print("Error: Hash prefix must be exactly 8 characters.")
+        sys.exit(1)
     
     # Validate set-min/set-max/set amounts
     if set_min_amount is not None and set_min_amount <= 0:
@@ -991,7 +1138,8 @@ Examples:
         app.run(show_info=show_info, show_audit=show_audit, audit_dollar_threshold=audit_dollar_threshold, 
                 audit_percent_threshold=audit_percent_threshold, set_min_amount=set_min_amount, set_max_amount=set_max_amount,
                 set_amount=set_amount, set_min_hash=set_min_hash, set_max_hash=set_max_hash, set_hash=set_hash,
-                set_min_all=set_min_all, set_max_all=set_max_all, set_all=set_all, dry_run=dry_run)
+                set_min_all=set_min_all, set_max_all=set_max_all, set_all=set_all, dry_run=dry_run,
+                create_name=create_name, create_amount=create_amount, delete_hash=delete_hash)
     except KeyboardInterrupt:
         print("\nOperation cancelled by user.")
         sys.exit(0)

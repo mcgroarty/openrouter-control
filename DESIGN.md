@@ -4,7 +4,7 @@ A cross-platform command-line tool for managing OpenRouter API keys with compreh
 
 ## Overview
 
-OpenRouter Control is a Python-based CLI tool that helps users manage their OpenRouter API keys and view account information. The tool provides multiple views for monitoring API key usage, limits, and remaining balances with both tabular and detailed display options.
+OpenRouter Control is a Python-based CLI tool that helps users manage their OpenRouter API keys and view account information. The tool provides multiple views for monitoring API key usage, limits, and remaining balances with both tabular and detailed display options, along with full lifecycle management for creating and deleting API keys.
 
 ## Features
 
@@ -15,6 +15,7 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 - **Filtering by Remaining Balance**: Filter keys by dollar amount and/or percentage remaining
 - **Sorting Options**: Sort by name (alphabetical) or remaining amounts (descending)
 - **API Key Management**: Set minimum remaining amounts or set maximum limits on individual keys by hash or all keys with --all flag
+- **Key Lifecycle Management**: Create new API keys with specified names and budgets, delete existing keys by hash prefix
 - **Account Information**: Display account details including usage, limits, and tier status
 - **Configuration Management**: Store configuration in a platform-appropriate location using platformdirs
 - **Key Validation**: Verify API keys are valid before storing them
@@ -81,6 +82,8 @@ OpenRouter Control provides granular control over individual API keys through ha
 
 ### Supported Operations
 
+- **Create New Keys**: Create new API keys with specified names and dollar budgets
+- **Delete Existing Keys**: Remove API keys by their 8-character hash prefix with collision protection
 - **Set Minimum Remaining**: Ensure a key has at least a specified dollar amount remaining by increasing its limit if necessary
 - **Set Maximum Remaining**: Cap a key's remaining amount by reducing its limit if the remaining amount exceeds the specified threshold
 - **Set Absolute Remaining**: Set a key's remaining amount to exactly a specified dollar amount by adjusting its limit
@@ -88,6 +91,10 @@ OpenRouter Control provides granular control over individual API keys through ha
 ### Usage Examples
 
 ```bash
+# Create and delete keys
+openrouter-control create "Development Key" 25
+openrouter-control delete abc12345
+
 # Target a specific key by hash
 openrouter-control set-min 10 --hash abc12345
 openrouter-control set-max 50 --hash def67890
@@ -135,6 +142,16 @@ openrouter-control set 30 --hash def67890 --dry-run
   - With percentage: Show keys with less than specified percentage remaining (e.g., `audit 25%`)
   - With both: Show keys matching either threshold using OR logic (e.g., `audit 10 25%`)
   - Supports one dollar threshold and one percentage threshold maximum
+- `create NAME AMOUNT`: Create a new API key with the specified name and dollar amount budget
+  - Example: `create "My Project Key" 100` creates a new API key named "My Project Key" with a $100 usage limit
+  - Returns the full API key value in the terminal for immediate use
+  - Displays security warnings about handling the key cautiously and storing it securely
+  - Shows the new key's hash identifier for future management operations
+- `delete HASH_PREFIX`: Delete the API key with the specified 8-character hash prefix
+  - Example: `delete abc12345` deletes the API key with hash starting with abc12345
+  - Aborts if the hash prefix matches multiple keys, displaying all matching keys in table format
+  - Requires exact 8-character hash prefix to prevent accidental deletions
+  - Shows confirmation of successful deletion including key name and final usage statistics
 - `set-min AMOUNT --hash HASH [--dry-run]`: Set minimum API key remaining amount to ensure the specified key has at least the specified dollar amount remaining
   - Example: `set-min 5 --hash abc12345` ensures the API key with hash abc12345 has at least $5 remaining
   - Use `--dry-run` to preview changes without making them
@@ -168,6 +185,8 @@ openrouter-control audit 10      # Show keys with less than $10 remaining
 openrouter-control audit 25%     # Show keys with less than 25% remaining
 openrouter-control audit 10 25%  # Show keys with less than $10 OR less than 25% remaining
 openrouter-control audit 5 50%   # Show keys with less than $5 OR less than 50% remaining
+openrouter-control create "My Project Key" 100   # Create new API key with $100 budget
+openrouter-control delete abc12345               # Delete API key with hash starting abc12345
 openrouter-control set-min 5 --hash abc12345     # Ensure API key abc12345 has at least $5 remaining
 openrouter-control set-max 50 --hash abc12345    # Reduce API key abc12345 remaining amount to $50 if over
 openrouter-control set 25 --hash abc12345        # Set API key abc12345 remaining amount to exactly $25
@@ -222,3 +241,5 @@ The `audit` command supports flexible threshold filtering with the following beh
 - Masks API keys in detailed output (shows only partial key for identification)
 - Stores configuration in user-specific directories with appropriate permissions
 - No API key values displayed in compact table modes for enhanced security
+- **Create Command Security**: Displays full API key value only once during creation with prominent security warnings about secure storage and cautious handling
+- **Delete Command Safety**: Requires exact 8-character hash prefix and aborts with detailed information if multiple keys match to prevent accidental deletions
