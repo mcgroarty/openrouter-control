@@ -33,7 +33,9 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 
 - Shows only keys with usage limits
 - Filters and sorts by remaining amounts
-- Optional threshold filtering (dollar amounts or percentages)
+- Optional threshold filtering supporting both dollar amounts and percentages
+- Can accept multiple threshold types (one dollar amount and one percentage)
+- Uses OR logic: shows keys matching either threshold (creates a superset)
 - Sorted by remaining amount (descending)
 - Same table format as usage view
 
@@ -88,10 +90,12 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
   - Displays comprehensive account information (usage, limits, tier status, rate limits)
   - Shows individual API key details with masked key values for security
   - Multi-line format with complete metadata for each key
-- `remaining [THRESHOLD]`: Show keys sorted by remaining amount with optional threshold filtering
-  - Without argument: Show all keys with limits, sorted by dollars remaining (descending)
+- `remaining [THRESHOLDS...]`: Show keys sorted by remaining amount with optional threshold filtering
+  - Without arguments: Show all keys with limits, sorted by dollars remaining (descending)
   - With dollar amount: Show keys with less than specified amount remaining (e.g., `remaining 10`)
   - With percentage: Show keys with less than specified percentage remaining (e.g., `remaining 25%`)
+  - With both: Show keys matching either threshold using OR logic (e.g., `remaining 10 25%`)
+  - Supports one dollar threshold and one percentage threshold maximum
 - `reload AMOUNT [--dry-run]`: Reload API keys to ensure they have at least the specified dollar amount remaining
   - Example: `reload 5` ensures all keys have at least $5 remaining
   - Use `--dry-run` to preview changes without making them
@@ -111,6 +115,8 @@ openrouter-control info              # Show detailed account info and API key de
 openrouter-control remaining         # Show all keys with limits, sorted by dollars remaining
 openrouter-control remaining 10      # Show keys with less than $10 remaining
 openrouter-control remaining 25%     # Show keys with less than 25% remaining
+openrouter-control remaining 10 25%  # Show keys with less than $10 OR less than 25% remaining
+openrouter-control remaining 5 50%   # Show keys with less than $5 OR less than 50% remaining
 openrouter-control reload 5          # Ensure all API keys have at least $5 remaining
 openrouter-control limit 50          # Reduce any API key remaining amounts above $50 to $50
 openrouter-control reload 5 --dry-run      # Show what reload 5 would do without making changes
@@ -118,6 +124,34 @@ openrouter-control limit 50 --dry-run      # Show what limit 50 would do without
 openrouter-control reset             # Reset stored configuration
 openrouter-control config-path       # Show configuration file path
 ```
+
+## Threshold Filtering
+
+The `remaining` command supports flexible threshold filtering with the following behavior:
+
+### Supported Threshold Types
+
+- **Dollar amounts**: Numeric values (e.g., `10`, `5.50`) represent dollar thresholds
+- **Percentages**: Numeric values followed by `%` (e.g., `25%`, `50%`) represent percentage thresholds
+
+### Multiple Threshold Logic
+
+- Maximum one dollar threshold and one percentage threshold can be specified
+- Multiple thresholds use OR logic: keys matching either threshold are included (creates a superset)
+- Order of thresholds doesn't matter (`10 25%` is equivalent to `25% 10`)
+
+### Validation
+
+- Only one threshold of each type is allowed (prevents conflicts)
+- Invalid formats (non-numeric values) result in clear error messages
+- Multiple dollar thresholds or multiple percentage thresholds result in validation errors
+
+### Threshold Examples
+
+- `remaining 10` - Keys with less than $10 remaining
+- `remaining 25%` - Keys with less than 25% remaining  
+- `remaining 10 25%` - Keys with less than $10 OR less than 25% remaining
+- `remaining 5 50%` - Keys with less than $5 OR less than 50% remaining
 
 ## Error Handling
 

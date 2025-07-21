@@ -35,7 +35,10 @@ chmod +x openrouter-control
   - Displays comprehensive account information (name, usage, limits, tier status, rate limits)
   - Shows individual API key details with masked key values for security
   - Multi-line format providing complete metadata for each key
-- `remaining [THRESHOLD]` - Show keys sorted by remaining amount with optional threshold filtering
+- `remaining [THRESHOLDS...]` - Show keys sorted by remaining amount with optional threshold filtering
+  - Support for multiple threshold types: dollar amounts and percentages
+  - Use OR logic: show keys matching either threshold (creates a superset)
+  - Maximum one dollar threshold and one percentage threshold allowed
 - `reload AMOUNT [--dry-run]` - Reload API keys to ensure they have at least the specified dollar amount remaining
 - `limit AMOUNT [--dry-run]` - Limit API keys by reducing any remaining amounts above the specified dollar amount
 - `--version` - Show version information
@@ -51,6 +54,8 @@ python openrouter-control info              # Show detailed account info and API
 python openrouter-control remaining         # Show all keys with limits, sorted by dollars remaining
 python openrouter-control remaining 10      # Show keys with less than $10 remaining
 python openrouter-control remaining 25%     # Show keys with less than 25% remaining
+python openrouter-control remaining 10 25%  # Show keys with less than $10 OR less than 25% remaining
+python openrouter-control remaining 5 50%   # Show keys with less than $5 OR less than 50% remaining
 python openrouter-control reload 5          # Ensure all API keys have at least $5 remaining
 python openrouter-control limit 50          # Reduce any API key remaining amounts above $50 to $50
 python openrouter-control reload 5 --dry-run      # Show what reload 5 would do without making changes
@@ -78,7 +83,9 @@ Shows only keys with usage limits, useful for monitoring keys approaching their 
 - Same table format as usage view
 - Filters out unlimited keys
 - Sorted by remaining amount (descending)
-- Optional threshold filtering with dollar amounts or percentages
+- Optional threshold filtering with dollar amounts and/or percentages
+- Supports multiple threshold types using OR logic (superset)
+- Maximum one dollar threshold and one percentage threshold allowed
 
 #### Detailed Information View (info command)
 
@@ -104,6 +111,33 @@ Shows comprehensive information including:
 - Rate limits (if applicable)
 
 This mode provides the most comprehensive view for detailed account monitoring and API key management.
+
+### Threshold Filtering (remaining command)
+
+The `remaining` command supports flexible threshold filtering:
+
+**Supported Threshold Types:**
+
+- **Dollar amounts**: Numeric values (e.g., `10`, `5.50`) for dollar thresholds
+- **Percentages**: Numeric values with `%` (e.g., `25%`, `50%`) for percentage thresholds
+
+**Multiple Threshold Behavior:**
+
+- Maximum one dollar threshold and one percentage threshold allowed
+- Multiple thresholds use OR logic (creates a superset of results)
+- Order doesn't matter: `10 25%` is equivalent to `25% 10`
+
+**Examples:**
+
+- `remaining 10` - Keys with less than $10 remaining
+- `remaining 25%` - Keys with less than 25% remaining  
+- `remaining 10 25%` - Keys with less than $10 OR less than 25% remaining
+- `remaining 5 50%` - Keys with less than $5 OR less than 50% remaining
+
+**Validation:**
+
+- Multiple thresholds of the same type result in validation errors
+- Invalid formats provide clear error messages
 
 ### First Run
 
@@ -154,7 +188,7 @@ To reset your configuration (e.g., to use a different API key), use the `reset` 
 - **Multiple Display Modes**: Compact table, detailed information, or filtered remaining balance views
 - **Smart Table Formatting**: Automatically adjusts column widths based on content and terminal size
 - **Usage Monitoring**: Track current usage, limits, remaining dollars, and remaining percentages
-- **Threshold Filtering**: Filter keys by dollar amount or percentage remaining using `remaining` command
+- **Threshold Filtering**: Filter keys by dollar amount and/or percentage remaining using `remaining` command with OR logic for multiple thresholds
 - **API Key Management**: Reload keys with minimum remaining amounts or set maximum limits
 - **Flexible Sorting**: Alphabetical by name (usage mode) or by remaining amount (remaining mode)
 - **Cross-platform Configuration Storage**: Works on Windows, macOS, and Linux

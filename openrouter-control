@@ -424,7 +424,7 @@ class OpenRouterControl:
                   f"{data['adjustment_str']:<{adjustment_width}}")
             print(row)
     
-    def display_remaining_table(self, api_keys: list, threshold=None, use_percentage=False):
+    def display_remaining_table(self, api_keys: list, dollar_threshold=None, percent_threshold=None):
         """Display API keys filtered and sorted by remaining amount"""
         if not api_keys:
             print("No API keys found.")
@@ -444,34 +444,42 @@ class OpenRouterControl:
             remaining_dollars = max(0, limit - usage)
             remaining_percent = (remaining_dollars / limit * 100) if limit > 0 else 0
             
-            # Apply threshold filter if specified
-            if threshold is not None:
-                if use_percentage:
-                    if remaining_percent >= threshold:
-                        continue  # Skip if remaining percentage is above threshold
-                else:
-                    if remaining_dollars >= threshold:
-                        continue  # Skip if remaining dollars is above threshold
+            # Apply threshold filters if specified (OR logic - include if matches any threshold)
+            should_include = True
+            if dollar_threshold is not None or percent_threshold is not None:
+                should_include = False
+                
+                # Check dollar threshold
+                if dollar_threshold is not None and remaining_dollars < dollar_threshold:
+                    should_include = True
+                
+                # Check percentage threshold  
+                if percent_threshold is not None and remaining_percent < percent_threshold:
+                    should_include = True
             
-            filtered_keys.append({
-                'key_info': key_info,
-                'remaining_dollars': remaining_dollars,
-                'remaining_percent': remaining_percent
-            })
+            if should_include:
+                filtered_keys.append({
+                    'key_info': key_info,
+                    'remaining_dollars': remaining_dollars,
+                    'remaining_percent': remaining_percent
+                })
         
         if not filtered_keys:
-            if threshold is not None:
-                threshold_str = f"{threshold}%" if use_percentage else f"${threshold:.4f}"
+            threshold_parts = []
+            if dollar_threshold is not None:
+                threshold_parts.append(f"${dollar_threshold:.4f}")
+            if percent_threshold is not None:
+                threshold_parts.append(f"{percent_threshold}%")
+            
+            if threshold_parts:
+                threshold_str = " OR ".join(threshold_parts)
                 print(f"No API keys found with less than {threshold_str} remaining.")
             else:
                 print("No API keys found with usage limits.")
             return
         
-        # Sort by the appropriate metric (descending)
-        if use_percentage:
-            sorted_keys = sorted(filtered_keys, key=lambda k: k['remaining_percent'], reverse=True)
-        else:
-            sorted_keys = sorted(filtered_keys, key=lambda k: k['remaining_dollars'], reverse=True)
+        # Sort by dollars remaining (descending)
+        sorted_keys = sorted(filtered_keys, key=lambda k: k['remaining_dollars'], reverse=True)
         
         # Get terminal width as a maximum constraint
         terminal_width = shutil.get_terminal_size().columns
@@ -547,7 +555,7 @@ class OpenRouterControl:
             row = f"{name:<{name_width}} | {data['usage_str']:<{usage_width}} | {data['limit_str']:<{limit_width}} | {data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}}"
             print(row)
     
-    def run(self, show_info=False, show_remaining=False, remaining_threshold=None, remaining_use_percentage=False, 
+    def run(self, show_info=False, show_remaining=False, remaining_dollar_threshold=None, remaining_percent_threshold=None, 
             reload_amount=None, limit_amount=None, dry_run=False):
         """Main application logic"""
         config = self.load_config()
@@ -681,7 +689,7 @@ class OpenRouterControl:
                     
             elif show_remaining:
                 # Show remaining table
-                self.display_remaining_table(api_keys, remaining_threshold, remaining_use_percentage)
+                self.display_remaining_table(api_keys, remaining_dollar_threshold, remaining_percent_threshold)
             elif show_info:
                 # Display account information
                 account_info = self.get_account_info(api_key)
@@ -710,6 +718,8 @@ Examples:
   %(prog)s remaining         # Show all keys with limits, sorted by dollars remaining (descending)
   %(prog)s remaining 10      # Show keys with less than $10 remaining
   %(prog)s remaining 25%%     # Show keys with less than 25%% remaining
+  %(prog)s remaining 10 25%%  # Show keys with less than $10 OR less than 25%% remaining
+  %(prog)s remaining 5 50%%   # Show keys with less than $5 OR less than 50%% remaining
   %(prog)s reload 5          # Ensure all API keys have at least $5 remaining
   %(prog)s limit 50          # Reduce any API key remaining amounts above $50 to $50
   %(prog)s reload 5 --dry-run      # Show what reload 5 would do without making changes
@@ -730,7 +740,7 @@ Examples:
     
     # Remaining command
     remaining_parser = subparsers.add_parser('remaining', help='Show keys sorted by remaining amount')
-    remaining_parser.add_argument('threshold', nargs='?', help='Threshold (e.g., "10" for $10, "25%%" for 25%%)')
+    remaining_parser.add_argument('thresholds', nargs='*', help='Thresholds (e.g., "10" for $10, "25%%" for 25%%). Multiple thresholds create a superset.')
     
     # Reset command
     reset_parser = subparsers.add_parser('reset', help='Reset configuration by deleting the stored API key')
@@ -778,28 +788,33 @@ Examples:
     limit_amount = getattr(args, 'amount', None) if args.command == 'limit' else None
     dry_run = getattr(args, 'dry_run', False)
     
-    # Parse remaining threshold if provided
-    remaining_threshold = None
-    remaining_use_percentage = False
+    # Parse remaining thresholds if provided
+    remaining_dollar_threshold = None
+    remaining_percent_threshold = None
     
-    if show_remaining and hasattr(args, 'threshold') and args.threshold:
-        threshold_str = args.threshold.strip()
-        if threshold_str.endswith('%'):
-            # Percentage threshold
-            try:
-                remaining_threshold = float(threshold_str[:-1])
-                remaining_use_percentage = True
-            except ValueError:
-                print(f"Error: Invalid percentage value '{threshold_str}'. Please use a number followed by %.")
-                sys.exit(1)
-        else:
-            # Dollar threshold
-            try:
-                remaining_threshold = float(threshold_str)
-                remaining_use_percentage = False
-            except ValueError:
-                print(f"Error: Invalid dollar value '{threshold_str}'. Please use a number.")
-                sys.exit(1)
+    if show_remaining and hasattr(args, 'thresholds') and args.thresholds:
+        for threshold_str in args.thresholds:
+            threshold_str = threshold_str.strip()
+            if threshold_str.endswith('%'):
+                # Percentage threshold
+                if remaining_percent_threshold is not None:
+                    print(f"Error: Multiple percentage thresholds specified. Only one percentage threshold is allowed.")
+                    sys.exit(1)
+                try:
+                    remaining_percent_threshold = float(threshold_str[:-1])
+                except ValueError:
+                    print(f"Error: Invalid percentage value '{threshold_str}'. Please use a number followed by %.")
+                    sys.exit(1)
+            else:
+                # Dollar threshold
+                if remaining_dollar_threshold is not None:
+                    print(f"Error: Multiple dollar thresholds specified. Only one dollar threshold is allowed.")
+                    sys.exit(1)
+                try:
+                    remaining_dollar_threshold = float(threshold_str)
+                except ValueError:
+                    print(f"Error: Invalid dollar value '{threshold_str}'. Please use a number.")
+                    sys.exit(1)
     
     # Validate reload/limit amounts
     if reload_amount is not None and reload_amount <= 0:
@@ -815,8 +830,8 @@ Examples:
         sys.exit(1)
     # Normal operation
     try:
-        app.run(show_info=show_info, show_remaining=show_remaining, remaining_threshold=remaining_threshold, 
-                remaining_use_percentage=remaining_use_percentage, reload_amount=reload_amount, limit_amount=limit_amount, 
+        app.run(show_info=show_info, show_remaining=show_remaining, remaining_dollar_threshold=remaining_dollar_threshold, 
+                remaining_percent_threshold=remaining_percent_threshold, reload_amount=reload_amount, limit_amount=limit_amount, 
                 dry_run=dry_run)
     except KeyboardInterrupt:
         print("\nOperation cancelled by user.")
