@@ -10,6 +10,7 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 
 - **Multiple Display Modes**: Choose between compact usage tables, detailed information, or filtered audit balance views
 - **Smart Table Formatting**: Automatically adjusts column widths based on content and terminal size with intelligent truncation (name column first, then hash column to 8 characters minimum)
+- **Clean Number Formatting**: Dollar amounts displayed with 2 decimal places ($X.XX), percentages displayed as whole numbers (X%) for improved readability and reduced confusion
 - **Usage Monitoring**: View current usage, limits, remaining dollars, and remaining percentages for all API keys
 - **Hash Display**: Shows API key hash identifiers (first 8 characters) as the leftmost column for easy identification and management
 - **Filtering by Remaining Balance**: Filter keys by dollar amount and/or percentage remaining
@@ -20,6 +21,18 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 - **Configuration Management**: Store configuration in a platform-appropriate location using platformdirs
 - **Key Validation**: Verify API keys are valid before storing them
 - **Reset Functionality**: Reset stored configuration when needed
+
+## Display Formatting
+
+### Number Display Standards
+
+- **Dollar Amounts**: All monetary values are displayed with exactly 2 decimal places (e.g., `$3.50`, `$100.00`)
+  - Ensures consistent penny-level precision across all display modes
+  - Eliminates confusion from fractional penny displays that were previously shown with 4 decimal places
+- **Percentages**: All percentage values are displayed as whole numbers without decimal places (e.g., `100%`, `75%`)
+  - Provides clean, easy-to-read percentage displays
+  - Reduces visual clutter in table formats
+- **Terminal Width Awareness**: Tables automatically adapt to available terminal width with intelligent truncation
 
 ## Display Modes
 
@@ -142,6 +155,7 @@ openrouter-control set 30 --hash def67890 --dry-run
   - With percentage: Show keys with less than specified percentage remaining (e.g., `audit 25%`)
   - With both: Show keys matching either threshold using OR logic (e.g., `audit 10 25%`)
   - Supports one dollar threshold and one percentage threshold maximum
+  - `--quiet` option: Show no output if no keys satisfy criteria (useful for scripting)
 - `create NAME AMOUNT`: Create a new API key with the specified name and dollar amount budget
   - Example: `create "My Project Key" 100` creates a new API key named "My Project Key" with a $100 usage limit
   - Returns the full API key value in the terminal for immediate use
@@ -185,6 +199,8 @@ openrouter-control audit 10      # Show keys with less than $10 remaining
 openrouter-control audit 25%     # Show keys with less than 25% remaining
 openrouter-control audit 10 25%  # Show keys with less than $10 OR less than 25% remaining
 openrouter-control audit 5 50%   # Show keys with less than $5 OR less than 50% remaining
+openrouter-control audit 10 --quiet      # Silent if no keys with less than $10 remaining
+openrouter-control audit 25% --quiet     # Silent if no keys with less than 25% remaining
 openrouter-control create "My Project Key" 100   # Create new API key with $100 budget
 openrouter-control delete abc12345               # Delete API key with hash starting abc12345
 openrouter-control set-min 5 --hash abc12345     # Ensure API key abc12345 has at least $5 remaining
@@ -220,6 +236,12 @@ The `audit` command supports flexible threshold filtering with the following beh
 - Only one threshold of each type is allowed (prevents conflicts)
 - Invalid formats (non-numeric values) result in clear error messages
 - Multiple dollar thresholds or multiple percentage thresholds result in validation errors
+
+### Quiet Mode
+
+- The `--quiet` option suppresses all output when no keys satisfy the specified criteria
+- Particularly useful for scripting scenarios where you only want output when there are actionable results
+- When keys do match the criteria, normal table output is displayed regardless of the quiet flag
 
 ### Threshold Examples
 

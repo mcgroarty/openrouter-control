@@ -39,6 +39,7 @@ chmod +x openrouter-control
   - Support for multiple threshold types: dollar amounts and percentages
   - Use OR logic: show keys matching either threshold (creates a superset)
   - Maximum one dollar threshold and one percentage threshold allowed
+  - `--quiet` option: Show no output if no keys satisfy criteria (useful for scripting)
 - `create NAME AMOUNT` - Create a new API key with the specified name and dollar amount budget
   - Returns the full API key value in the terminal for immediate use
   - Displays security warnings about handling the key cautiously and storing it securely
@@ -68,6 +69,8 @@ chmod +x openrouter-control
 ./openrouter-control audit 25%     # Show keys with less than 25% remaining
 ./openrouter-control audit 10 25%  # Show keys with less than $10 OR less than 25% remaining
 ./openrouter-control audit 5 50%   # Show keys with less than $5 OR less than 50% remaining
+./openrouter-control audit 10 --quiet      # Silent if no keys with less than $10 remaining
+./openrouter-control audit 25% --quiet     # Silent if no keys with less than 25% remaining
 ./openrouter-control create "My Project Key" 100        # Create new API key with $100 budget
 ./openrouter-control delete abc12345                    # Delete API key with hash starting abc12345
 ./openrouter-control set-min 5 --hash abc12345          # Ensure API key abc12345 has at least $5 remaining
@@ -139,6 +142,7 @@ Shows only keys with usage limits, useful for monitoring keys approaching their 
 - Optional threshold filtering with dollar amounts and/or percentages
 - Supports multiple threshold types using OR logic (superset)
 - Maximum one dollar threshold and one percentage threshold allowed
+- `--quiet` option available for silent operation when no keys match criteria (useful for scripting)
 
 #### Detailed Information View (info command)
 
@@ -240,6 +244,7 @@ To reset your configuration (e.g., to use a different API key), use the `reset` 
 
 - **Multiple Display Modes**: Compact table, detailed information, or filtered audit balance views
 - **Smart Table Formatting**: Automatically adjusts column widths based on content and terminal size with intelligent truncation (name column first, then hash column to 8 characters minimum)
+- **Clean Number Formatting**: Dollar amounts displayed with 2 decimal places ($X.XX), percentages displayed as whole numbers (X%) for improved readability
 - **Usage Monitoring**: Track current usage, limits, remaining dollars, and remaining percentages
 - **Hash Display**: Shows API key hash identifiers (first 8 characters) as the leftmost column in all table views for easy identification
 - **Threshold Filtering**: Filter keys by dollar amount and/or percentage remaining using `remaining` command with OR logic for multiple thresholds
