@@ -99,6 +99,32 @@ class OpenRouterControl:
             print(f"Error connecting to OpenRouter: {e}")
             return None
     
+    def update_api_key_limit(self, provisioning_key: str, key_id: str, new_limit: float) -> bool:
+        """Update the limit for a specific API key"""
+        headers = {
+            "Authorization": f"Bearer {provisioning_key}",
+            "Content-Type": "application/json"
+        }
+        
+        data = {
+            "limit": new_limit
+        }
+        
+        try:
+            response = requests.patch(f"{self.base_url}/keys/{key_id}", headers=headers, json=data)
+            if response.status_code == 200:
+                return True
+            else:
+                print(f"Error updating API key limit: HTTP {response.status_code}")
+                if response.status_code == 404:
+                    print("API key not found.")
+                elif response.status_code == 403:
+                    print("Permission denied. Ensure you're using a provisioning key.")
+                return False
+        except requests.RequestException as e:
+            print(f"Error connecting to OpenRouter: {e}")
+            return False
+    
     def prompt_for_api_key(self) -> str:
         """Prompt user for OpenRouter provisioning key"""
         print("No OpenRouter provisioning key found in configuration.")
@@ -293,6 +319,111 @@ class OpenRouterControl:
             row = f"{name:<{name_width}} | {data['usage_str']:<{usage_width}} | {data['limit_str']:<{limit_width}} | {data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}}"
             print(row)
     
+    def display_adjustment_table(self, adjustments: list):
+        """Display API keys with their adjustments in a table format"""
+        if not adjustments:
+            print("No adjustments made.")
+            return
+        
+        # Get terminal width as a maximum constraint
+        terminal_width = shutil.get_terminal_size().columns
+        
+        # First pass: determine the actual content widths needed
+        max_name_length = 0
+        max_usage_length = 0
+        max_old_limit_length = 0
+        max_new_limit_length = 0
+        max_remaining_length = 0
+        max_percent_length = 0
+        max_adjustment_length = 0
+        
+        formatted_data = []
+        
+        for adjustment in adjustments:
+            name = adjustment['name']
+            usage = adjustment['usage']
+            old_limit = adjustment['old_limit']
+            new_limit = adjustment['new_limit']
+            adjustment_amount = new_limit - old_limit
+            
+            # Format the data
+            usage_str = f"${usage:.4f}"
+            old_limit_str = f"${old_limit:.4f}"
+            new_limit_str = f"${new_limit:.4f}"
+            remaining_dollars = max(0, new_limit - usage)
+            remaining_str = f"${remaining_dollars:.4f}"
+            
+            if new_limit > 0:
+                remaining_percent = ((new_limit - usage) / new_limit) * 100
+                remaining_percent = max(0, remaining_percent)
+                percent_str = f"{remaining_percent:.2f}%"
+            else:
+                percent_str = "0.00%"
+            
+            if adjustment_amount >= 0:
+                adjustment_str = f"+${adjustment_amount:.4f}"
+            else:
+                adjustment_str = f"-${abs(adjustment_amount):.4f}"
+            
+            formatted_data.append({
+                'name': name,
+                'usage_str': usage_str,
+                'old_limit_str': old_limit_str,
+                'new_limit_str': new_limit_str,
+                'remaining_str': remaining_str,
+                'percent_str': percent_str,
+                'adjustment_str': adjustment_str
+            })
+            
+            # Track maximum lengths
+            max_name_length = max(max_name_length, len(name))
+            max_usage_length = max(max_usage_length, len(usage_str))
+            max_old_limit_length = max(max_old_limit_length, len(old_limit_str))
+            max_new_limit_length = max(max_new_limit_length, len(new_limit_str))
+            max_remaining_length = max(max_remaining_length, len(remaining_str))
+            max_percent_length = max(max_percent_length, len(percent_str))
+            max_adjustment_length = max(max_adjustment_length, len(adjustment_str))
+        
+        # Calculate column widths based on content and headers
+        name_width = max(max_name_length, len("Name"))
+        usage_width = max(max_usage_length, len("Usage"))
+        old_limit_width = max(max_old_limit_length, len("Old Limit"))
+        new_limit_width = max(max_new_limit_length, len("New Limit"))
+        remaining_width = max(max_remaining_length, len("Remaining $"))
+        percent_width = max(max_percent_length, len("Remaining %"))
+        adjustment_width = max(max_adjustment_length, len("Adjustment"))
+        
+        # Calculate total width needed
+        separator_width = 6 * 3  # " | " between columns
+        total_needed_width = (name_width + usage_width + old_limit_width + new_limit_width + 
+                             remaining_width + percent_width + adjustment_width + separator_width)
+        
+        # If the table would be too wide, truncate the name column
+        if total_needed_width > terminal_width:
+            excess = total_needed_width - terminal_width
+            name_width = max(10, name_width - excess)  # Minimum 10 chars for name
+        
+        # Print header
+        header = (f"{'Name':<{name_width}} | {'Usage':<{usage_width}} | {'Old Limit':<{old_limit_width}} | "
+                 f"{'New Limit':<{new_limit_width}} | {'Remaining $':<{remaining_width}} | "
+                 f"{'Remaining %':<{percent_width}} | {'Adjustment':<{adjustment_width}}")
+        print(header)
+        print("-" * len(header))
+        
+        # Print each API key row
+        for data in formatted_data:
+            name = data['name']
+            
+            # Truncate name if necessary
+            if len(name) > name_width:
+                name = name[:name_width-3] + "..."
+            
+            row = (f"{name:<{name_width}} | {data['usage_str']:<{usage_width}} | "
+                  f"{data['old_limit_str']:<{old_limit_width}} | {data['new_limit_str']:<{new_limit_width}} | "
+                  f"{data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}} | "
+                  f"{data['adjustment_str']:<{adjustment_width}}")
+            print(row)
+    
     def display_remaining_table(self, api_keys: list, threshold=None, use_percentage=False):
         """Display API keys filtered and sorted by remaining amount"""
         if not api_keys:
@@ -416,7 +547,8 @@ class OpenRouterControl:
             row = f"{name:<{name_width}} | {data['usage_str']:<{usage_width}} | {data['limit_str']:<{limit_width}} | {data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}}"
             print(row)
     
-    def run(self, show_info=False, show_remaining=False, remaining_threshold=None, remaining_use_percentage=False):
+    def run(self, show_info=False, show_remaining=False, remaining_threshold=None, remaining_use_percentage=False, 
+            reload_amount=None, limit_amount=None, dry_run=False):
         """Main application logic"""
         config = self.load_config()
         
@@ -461,7 +593,91 @@ class OpenRouterControl:
         # List API keys
         api_keys = self.list_api_keys(api_key)
         if api_keys is not None:
-            if show_remaining:
+            # Handle reload and limit operations
+            if reload_amount is not None or limit_amount is not None:
+                adjustments = []
+                
+                if dry_run:
+                    print("DRY RUN MODE - No actual changes will be made")
+                    print("=" * 50)
+                
+                for key_info in api_keys:
+                    if 'hash' not in key_info:
+                        print(f"Warning: Skipping key '{key_info.get('name', 'Unnamed')}' - missing key hash")
+                        continue
+                    
+                    name = key_info.get('name', 'Unnamed')
+                    usage = key_info.get('usage', 0.0)
+                    old_limit = key_info.get('limit')
+                    
+                    # Skip keys without limits for reload/limit operations
+                    if old_limit is None:
+                        if not dry_run:
+                            print(f"Skipping '{name}' - no existing limit")
+                        continue
+                    
+                    new_limit = old_limit
+                    needs_update = False
+                    operation_reason = ""
+                    
+                    if reload_amount is not None:
+                        # Reload: ensure remaining amount is at least reload_amount
+                        remaining = max(0, old_limit - usage)
+                        if remaining < reload_amount:
+                            new_limit = usage + reload_amount
+                            needs_update = True
+                            operation_reason = f"reload to ensure ${reload_amount:.4f} remaining"
+                    
+                    if limit_amount is not None:
+                        # Limit: reduce if over the limit_amount
+                        if old_limit > limit_amount:
+                            new_limit = limit_amount
+                            needs_update = True
+                            operation_reason = f"limit cap at ${limit_amount:.4f}"
+                    
+                    if needs_update:
+                        if dry_run:
+                            print(f"WOULD UPDATE '{name}' limit from ${old_limit:.4f} to ${new_limit:.4f} ({operation_reason})")
+                            adjustments.append({
+                                'name': name,
+                                'usage': usage,
+                                'old_limit': old_limit,
+                                'new_limit': new_limit
+                            })
+                        else:
+                            print(f"Updating '{name}' limit from ${old_limit:.4f} to ${new_limit:.4f}...")
+                            if self.update_api_key_limit(api_key, key_info['hash'], new_limit):
+                                adjustments.append({
+                                    'name': name,
+                                    'usage': usage,
+                                    'old_limit': old_limit,
+                                    'new_limit': new_limit
+                                })
+                                print(f"✓ Successfully updated '{name}'")
+                            else:
+                                print(f"✗ Failed to update '{name}'")
+                    else:
+                        if not dry_run:
+                            if reload_amount is not None:
+                                remaining = max(0, old_limit - usage)
+                                print(f"'{name}' already has ${remaining:.4f} remaining (>= ${reload_amount:.4f})")
+                            if limit_amount is not None:
+                                print(f"'{name}' limit ${old_limit:.4f} is already <= ${limit_amount:.4f}")
+                
+                # Display results table
+                if adjustments:
+                    if dry_run:
+                        print(f"\nDRY RUN - Proposed Changes:")
+                    else:
+                        print(f"\nAdjustment Summary:")
+                    self.display_adjustment_table(adjustments)
+                else:
+                    if dry_run:
+                        print("\nDRY RUN - No changes would be needed.")
+                    else:
+                        print("\nNo adjustments were needed or successful.")
+                    
+            elif show_remaining:
                 # Show remaining table
                 self.display_remaining_table(api_keys, remaining_threshold, remaining_use_percentage)
             elif show_info:
@@ -492,6 +708,10 @@ Examples:
   %(prog)s --remaining       # Show all keys with limits, sorted by dollars remaining (descending)
   %(prog)s --remaining 10    # Show keys with less than $10 remaining
   %(prog)s --remaining 25%%   # Show keys with less than 25%% remaining
+  %(prog)s --reload 5        # Ensure all API keys have at least $5 remaining
+  %(prog)s --limit 50        # Reduce any API key limits above $50 to $50
+  %(prog)s --reload 5 --dry-run    # Show what --reload 5 would do without making changes
+  %(prog)s --limit 50 --dry-run    # Show what --limit 50 would do without making changes
   %(prog)s --reset           # Reset configuration (delete stored API key)
   %(prog)s --config-path     # Show configuration file path
         ''',
@@ -530,6 +750,26 @@ Examples:
     )
     
     parser.add_argument(
+        '--reload',
+        type=float,
+        metavar='AMOUNT',
+        help='Reload API keys to ensure they have at least the specified dollar amount remaining (e.g., "5" or "5.00")'
+    )
+    
+    parser.add_argument(
+        '--limit',
+        type=float,
+        metavar='AMOUNT',
+        help='Limit API keys by reducing any limits above the specified dollar amount (e.g., "50" or "50.00")'
+    )
+    
+    parser.add_argument(
+        '--dry-run',
+        action='store_true',
+        help='Show what changes would be made without actually executing them (use with --reload or --limit)'
+    )
+    
+    parser.add_argument(
         '--version',
         action='version',
         version='%(prog)s 1.0.0'
@@ -551,6 +791,26 @@ Examples:
         else:
             print("No configuration file found to reset.")
         return
+    
+    # Validate argument combinations
+    modification_args = [args.reload, args.limit]
+    display_args = [args.info, args.remaining is not None, args.usage]
+    
+    if any(modification_args) and any(display_args):
+        print("Error: Cannot combine modification options (--reload, --limit) with display options (--info, --remaining, --usage).")
+        sys.exit(1)
+    
+    if args.dry_run and not any(modification_args):
+        print("Error: --dry-run can only be used with modification options (--reload or --limit).")
+        sys.exit(1)
+    
+    if args.reload is not None and args.reload <= 0:
+        print("Error: Reload amount must be positive.")
+        sys.exit(1)
+        
+    if args.limit is not None and args.limit <= 0:
+        print("Error: Limit amount must be positive.")
+        sys.exit(1)
     
     # Parse remaining argument if provided
     remaining_threshold = None
@@ -586,7 +846,9 @@ Examples:
     # show_info is True only when --info is explicitly specified
     # Default behavior (no args or --usage) shows usage table
     try:
-        app.run(show_info=args.info, show_remaining=show_remaining, remaining_threshold=remaining_threshold, remaining_use_percentage=remaining_use_percentage)
+        app.run(show_info=args.info, show_remaining=show_remaining, remaining_threshold=remaining_threshold, 
+                remaining_use_percentage=remaining_use_percentage, reload_amount=args.reload, limit_amount=args.limit, 
+                dry_run=args.dry_run)
     except KeyboardInterrupt:
         print("\nOperation cancelled by user.")
         sys.exit(0)
