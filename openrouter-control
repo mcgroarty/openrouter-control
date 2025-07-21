@@ -1,4 +1,3 @@
-#!/opt/local/bin/python3
 #!/usr/bin/env python3
 
 """
@@ -7,6 +6,8 @@ OpenRouter Control - Command-line tool for managing OpenRouter API keys
 
 import json
 import os
+import re
+import stat
 import sys
 import requests
 from pathlib import Path
@@ -28,6 +29,118 @@ class OpenRouterControl:
         """Ensure the configuration directory exists"""
         self.config_dir.mkdir(parents=True, exist_ok=True)
     
+    def check_config_file_permissions(self, ignore_insecure_permissions: bool = False):
+        """Check if config file has secure permissions"""
+        if not self.config_file.exists():
+            return  # No file to check
+        
+        try:
+            file_stat = self.config_file.stat()
+            file_mode = file_stat.st_mode
+            
+            # Check if file is readable by group or others (insecure)
+            if file_mode & (stat.S_IRGRP | stat.S_IROTH | stat.S_IWGRP | stat.S_IWOTH):
+                if ignore_insecure_permissions:
+                    print("⚠️  WARNING: Config file has insecure permissions but continuing due to --ignore-insecure-permissions")
+                    return
+                
+                print("🔒 SECURITY ERROR: Config file has insecure permissions!")
+                print(f"Config file: {self.config_file}")
+                print(f"Current permissions: {oct(file_mode)[-3:]}")
+                print("\nThe config file contains sensitive API keys and should only be readable by the current user.")
+                print("\nTo fix this issue, you can:")
+                print(f"1. Delete the config file and re-run the script: rm '{self.config_file}'")
+                print(f"2. Fix permissions manually: chmod 600 '{self.config_file}'")
+                print("3. Use --ignore-insecure-permissions to continue anyway (NOT recommended)")
+                sys.exit(1)
+                
+        except OSError as e:
+            print(f"Warning: Unable to check config file permissions: {e}")
+    
+    def validate_api_key_format(self, api_key: str) -> bool:
+        """Validate API key format before using it"""
+        if not api_key or not isinstance(api_key, str):
+            return False
+        
+        # Remove whitespace
+        api_key = api_key.strip()
+        
+        # Check basic format: should be alphanumeric with possible hyphens/underscores
+        # and reasonable length (typically 32-128 characters for API keys)
+        if len(api_key) < 20 or len(api_key) > 200:
+            return False
+        
+        # Check for valid characters (alphanumeric, hyphens, underscores, dots)
+        if not re.match(r'^[a-zA-Z0-9._-]+$', api_key):
+            return False
+        
+        return True
+    
+    def validate_key_name(self, name: str) -> tuple[bool, str]:
+        """Validate API key name"""
+        if not name or not isinstance(name, str):
+            return False, "Name cannot be empty"
+        
+        name = name.strip()
+        
+        if len(name) < 1:
+            return False, "Name cannot be empty"
+        
+        if len(name) > 100:
+            return False, "Name cannot exceed 100 characters"
+        
+        # Check for potentially dangerous characters
+        if re.search(r'[<>"\'\0\x01-\x1f\x7f-\x9f]', name):
+            return False, "Name contains invalid characters"
+        
+        return True, ""
+    
+    def validate_limit_amount(self, amount: float) -> tuple[bool, str]:
+        """Validate spending limit amount"""
+        if not isinstance(amount, (int, float)):
+            return False, "Amount must be a number"
+        
+        if amount <= 0:
+            return False, "Amount must be positive"
+        
+        if amount > 10000:  # Reasonable upper limit
+            return False, "Amount cannot exceed $10,000"
+        
+        # Check for reasonable precision (max 2 decimal places)
+        if round(amount, 2) != amount:
+            return False, "Amount cannot have more than 2 decimal places"
+        
+        return True, ""
+    
+    def validate_hash_prefix(self, hash_prefix: str) -> tuple[bool, str]:
+        """Validate hash prefix format"""
+        if not hash_prefix or not isinstance(hash_prefix, str):
+            return False, "Hash prefix cannot be empty"
+        
+        hash_prefix = hash_prefix.strip()
+        
+        if len(hash_prefix) != 8:
+            return False, "Hash prefix must be exactly 8 characters"
+        
+        # Check for valid hexadecimal characters
+        if not re.match(r'^[a-fA-F0-9]+$', hash_prefix):
+            return False, "Hash prefix must contain only hexadecimal characters (0-9, a-f)"
+        
+        return True, ""
+    
+    def sanitize_string_input(self, input_str: str) -> str:
+        """Sanitize string input by removing potentially dangerous characters"""
+        if not isinstance(input_str, str):
+            return ""
+        
+        # Remove null bytes and control characters
+        sanitized = re.sub(r'[\x00-\x1f\x7f-\x9f]', '', input_str)
+        
+        # Trim whitespace
+        sanitized = sanitized.strip()
+        
+        return sanitized
+    
     def load_config(self) -> Dict[str, Any]:
         """Load configuration from file"""
         if not self.config_file.exists():
@@ -44,34 +157,47 @@ class OpenRouterControl:
         """Save configuration to file"""
         self.ensure_config_dir()
         try:
+            # Create file with secure permissions (0o600 = read/write for owner only)
             with open(self.config_file, 'w') as f:
                 json.dump(config, f, indent=2)
+            
+            # Set secure permissions on the config file
+            os.chmod(self.config_file, 0o600)
+            
         except IOError as e:
             print(f"Error saving config file: {e}")
             sys.exit(1)
     
     def validate_api_key(self, api_key: str) -> bool:
         """Validate API key by making a test request"""
+        # First validate the format
+        if not self.validate_api_key_format(api_key):
+            return False
+        
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json"
         }
         
         try:
-            response = requests.get(f"{self.base_url}/auth/key", headers=headers)
+            response = requests.get(f"{self.base_url}/auth/key", headers=headers, timeout=30)
             return response.status_code == 200
         except requests.RequestException:
             return False
     
     def get_account_info(self, api_key: str) -> Optional[Dict[str, Any]]:
         """Get account information"""
+        if not self.validate_api_key_format(api_key):
+            print("Error: Invalid API key format")
+            return None
+        
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json"
         }
         
         try:
-            response = requests.get(f"{self.base_url}/auth/key", headers=headers)
+            response = requests.get(f"{self.base_url}/auth/key", headers=headers, timeout=30)
             if response.status_code == 200:
                 return response.json()
             else:
@@ -83,13 +209,17 @@ class OpenRouterControl:
     
     def list_api_keys(self, api_key: str) -> Optional[list]:
         """List all API keys for the account"""
+        if not self.validate_api_key_format(api_key):
+            print("Error: Invalid API key format")
+            return None
+        
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json"
         }
         
         try:
-            response = requests.get(f"{self.base_url}/keys", headers=headers)
+            response = requests.get(f"{self.base_url}/keys", headers=headers, timeout=30)
             if response.status_code == 200:
                 return response.json().get('data', [])
             else:
@@ -101,17 +231,33 @@ class OpenRouterControl:
     
     def update_api_key_limit(self, provisioning_key: str, key_id: str, new_limit: float) -> bool:
         """Update the limit for a specific API key"""
+        # Validate inputs
+        if not self.validate_api_key_format(provisioning_key):
+            print("Error: Invalid provisioning key format")
+            return False
+        
+        is_valid, error_msg = self.validate_limit_amount(new_limit)
+        if not is_valid:
+            print(f"Error: {error_msg}")
+            return False
+        
+        # Sanitize key_id (should be a hash)
+        key_id = self.sanitize_string_input(key_id)
+        if not key_id or not re.match(r'^[a-fA-F0-9]+$', key_id):
+            print("Error: Invalid key ID format")
+            return False
+        
         headers = {
             "Authorization": f"Bearer {provisioning_key}",
             "Content-Type": "application/json"
         }
         
         data = {
-            "limit": new_limit
+            "limit": round(new_limit, 2)  # Ensure proper precision
         }
         
         try:
-            response = requests.patch(f"{self.base_url}/keys/{key_id}", headers=headers, json=data)
+            response = requests.patch(f"{self.base_url}/keys/{key_id}", headers=headers, json=data, timeout=30)
             if response.status_code == 200:
                 return True
             else:
@@ -120,6 +266,8 @@ class OpenRouterControl:
                     print("API key not found.")
                 elif response.status_code == 403:
                     print("Permission denied. Ensure you're using a provisioning key.")
+                elif response.status_code == 400:
+                    print("Bad request. Check the limit value.")
                 return False
         except requests.RequestException as e:
             print(f"Error connecting to OpenRouter: {e}")
@@ -127,6 +275,24 @@ class OpenRouterControl:
     
     def create_api_key(self, provisioning_key: str, name: str, limit: float) -> Optional[Dict[str, Any]]:
         """Create a new API key with the specified name and limit"""
+        # Validate inputs
+        if not self.validate_api_key_format(provisioning_key):
+            print("Error: Invalid provisioning key format")
+            return None
+        
+        is_valid, error_msg = self.validate_key_name(name)
+        if not is_valid:
+            print(f"Error: {error_msg}")
+            return None
+        
+        is_valid, error_msg = self.validate_limit_amount(limit)
+        if not is_valid:
+            print(f"Error: {error_msg}")
+            return None
+        
+        # Sanitize name
+        name = self.sanitize_string_input(name)
+        
         headers = {
             "Authorization": f"Bearer {provisioning_key}",
             "Content-Type": "application/json"
@@ -134,11 +300,11 @@ class OpenRouterControl:
         
         data = {
             "name": name,
-            "limit": limit
+            "limit": round(limit, 2)  # Ensure proper precision
         }
         
         try:
-            response = requests.post(f"{self.base_url}/keys", headers=headers, json=data)
+            response = requests.post(f"{self.base_url}/keys", headers=headers, json=data, timeout=30)
             if response.status_code in [200, 201]:  # Accept both 200 and 201 for successful creation
                 return response.json()
             else:
@@ -147,6 +313,8 @@ class OpenRouterControl:
                     print("Permission denied. Ensure you're using a provisioning key.")
                 elif response.status_code == 400:
                     print("Bad request. Check the name and limit values.")
+                elif response.status_code == 409:
+                    print("Conflict. A key with this name may already exist.")
                 return None
         except requests.RequestException as e:
             print(f"Error connecting to OpenRouter: {e}")
@@ -154,13 +322,24 @@ class OpenRouterControl:
     
     def delete_api_key(self, provisioning_key: str, key_id: str) -> bool:
         """Delete an API key by its ID"""
+        # Validate inputs
+        if not self.validate_api_key_format(provisioning_key):
+            print("Error: Invalid provisioning key format")
+            return False
+        
+        # Sanitize key_id (should be a hash)
+        key_id = self.sanitize_string_input(key_id)
+        if not key_id or not re.match(r'^[a-fA-F0-9]+$', key_id):
+            print("Error: Invalid key ID format")
+            return False
+        
         headers = {
             "Authorization": f"Bearer {provisioning_key}",
             "Content-Type": "application/json"
         }
         
         try:
-            response = requests.delete(f"{self.base_url}/keys/{key_id}", headers=headers)
+            response = requests.delete(f"{self.base_url}/keys/{key_id}", headers=headers, timeout=30)
             if response.status_code == 200:
                 return True
             else:
@@ -178,8 +357,25 @@ class OpenRouterControl:
         """Prompt user for OpenRouter provisioning key"""
         print("No OpenRouter provisioning key found in configuration.")
         print("Please enter your OpenRouter provisioning key:")
-        api_key = getpass.getpass("API Key: ").strip()
-        return api_key
+        
+        max_attempts = 3
+        for attempt in range(max_attempts):
+            api_key = getpass.getpass("API Key: ").strip()
+            
+            if not api_key:
+                print("Error: API key cannot be empty.")
+                continue
+            
+            if not self.validate_api_key_format(api_key):
+                print("Error: Invalid API key format. Please check your key and try again.")
+                if attempt < max_attempts - 1:
+                    print(f"Attempts remaining: {max_attempts - attempt - 1}")
+                continue
+            
+            return api_key
+        
+        print("Maximum attempts exceeded. Exiting.")
+        sys.exit(1)
     
     def display_account_info(self, account_info: Dict[str, Any]):
         """Display comprehensive account information"""
@@ -667,8 +863,11 @@ class OpenRouterControl:
     def run(self, show_info=False, show_audit=False, audit_dollar_threshold=None, audit_percent_threshold=None, 
             set_min_amount=None, set_max_amount=None, set_amount=None, set_min_hash=None, set_max_hash=None, set_hash=None,
             set_min_all=False, set_max_all=False, set_all=False, dry_run=False, create_name=None, create_amount=None,
-            delete_hash=None):
+            delete_hash=None, ignore_insecure_permissions=False):
         """Main application logic"""
+        # Check config file permissions before loading
+        self.check_config_file_permissions(ignore_insecure_permissions)
+        
         config = self.load_config()
         
         # Check if provisioning key is stored
@@ -953,6 +1152,13 @@ Examples:
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
     
+    # Add global options
+    parser.add_argument(
+        '--ignore-insecure-permissions',
+        action='store_true',
+        help='Continue even if config file has insecure permissions (NOT recommended)'
+    )
+    
     subparsers = parser.add_subparsers(dest='command', help='Available commands')
     
     # Usage command (also default)
@@ -1040,6 +1246,7 @@ Examples:
     set_max_all = getattr(args, 'all', False) if args.command == 'set-max' else False
     set_all = getattr(args, 'all', False) if args.command == 'set' else False
     dry_run = getattr(args, 'dry_run', False)
+    ignore_insecure_permissions = args.ignore_insecure_permissions
     
     # Parse audit thresholds if provided
     audit_dollar_threshold = None
@@ -1070,31 +1277,43 @@ Examples:
                     sys.exit(1)
     
     # Validate create command
-    if create_amount is not None and create_amount <= 0:
-        print("Error: Create amount must be positive.")
-        sys.exit(1)
+    if create_amount is not None:
+        is_valid, error_msg = app.validate_limit_amount(create_amount)
+        if not is_valid:
+            print(f"Error: {error_msg}")
+            sys.exit(1)
     
-    if create_name is not None and not create_name.strip():
-        print("Error: Create name cannot be empty.")
-        sys.exit(1)
+    if create_name is not None:
+        is_valid, error_msg = app.validate_key_name(create_name)
+        if not is_valid:
+            print(f"Error: {error_msg}")
+            sys.exit(1)
     
     # Validate delete command
-    if delete_hash is not None and len(delete_hash) != 8:
-        print("Error: Hash prefix must be exactly 8 characters.")
-        sys.exit(1)
+    if delete_hash is not None:
+        is_valid, error_msg = app.validate_hash_prefix(delete_hash)
+        if not is_valid:
+            print(f"Error: {error_msg}")
+            sys.exit(1)
     
     # Validate set-min/set-max/set amounts
-    if set_min_amount is not None and set_min_amount <= 0:
-        print("Error: Set-min amount must be positive.")
-        sys.exit(1)
+    if set_min_amount is not None:
+        is_valid, error_msg = app.validate_limit_amount(set_min_amount)
+        if not is_valid:
+            print(f"Error: Set-min {error_msg.lower()}")
+            sys.exit(1)
         
-    if set_max_amount is not None and set_max_amount <= 0:
-        print("Error: Set-max amount must be positive.")
-        sys.exit(1)
+    if set_max_amount is not None:
+        is_valid, error_msg = app.validate_limit_amount(set_max_amount)
+        if not is_valid:
+            print(f"Error: Set-max {error_msg.lower()}")
+            sys.exit(1)
 
-    if set_amount is not None and set_amount <= 0:
-        print("Error: Set amount must be positive.")
-        sys.exit(1)
+    if set_amount is not None:
+        is_valid, error_msg = app.validate_limit_amount(set_amount)
+        if not is_valid:
+            print(f"Error: Set {error_msg.lower()}")
+            sys.exit(1)
     
     # Validate set-min/set-max/set arguments
     if set_min_amount is not None:
@@ -1107,6 +1326,11 @@ Examples:
         if set_min_hash and len(set_min_hash) != 8:
             print("Error: Hash must be exactly 8 characters.")
             sys.exit(1)
+        if set_min_hash:
+            is_valid, error_msg = app.validate_hash_prefix(set_min_hash)
+            if not is_valid:
+                print(f"Error: {error_msg}")
+                sys.exit(1)
             
     if set_max_amount is not None:
         if not set_max_all and not set_max_hash:
@@ -1118,6 +1342,11 @@ Examples:
         if set_max_hash and len(set_max_hash) != 8:
             print("Error: Hash must be exactly 8 characters.")
             sys.exit(1)
+        if set_max_hash:
+            is_valid, error_msg = app.validate_hash_prefix(set_max_hash)
+            if not is_valid:
+                print(f"Error: {error_msg}")
+                sys.exit(1)
 
     if set_amount is not None:
         if not set_all and not set_hash:
@@ -1129,6 +1358,11 @@ Examples:
         if set_hash and len(set_hash) != 8:
             print("Error: Hash must be exactly 8 characters.")
             sys.exit(1)
+        if set_hash:
+            is_valid, error_msg = app.validate_hash_prefix(set_hash)
+            if not is_valid:
+                print(f"Error: {error_msg}")
+                sys.exit(1)
     
     if dry_run and not (set_min_amount is not None or set_max_amount is not None or set_amount is not None):
         print("Error: --dry-run can only be used with set-min, set-max, or set commands.")
@@ -1139,7 +1373,8 @@ Examples:
                 audit_percent_threshold=audit_percent_threshold, set_min_amount=set_min_amount, set_max_amount=set_max_amount,
                 set_amount=set_amount, set_min_hash=set_min_hash, set_max_hash=set_max_hash, set_hash=set_hash,
                 set_min_all=set_min_all, set_max_all=set_max_all, set_all=set_all, dry_run=dry_run,
-                create_name=create_name, create_amount=create_amount, delete_hash=delete_hash)
+                create_name=create_name, create_amount=create_amount, delete_hash=delete_hash,
+                ignore_insecure_permissions=ignore_insecure_permissions)
     except KeyboardInterrupt:
         print("\nOperation cancelled by user.")
         sys.exit(0)
