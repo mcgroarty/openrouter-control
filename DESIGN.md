@@ -21,7 +21,7 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 
 ## Display Modes
 
-### Default Usage Table (--usage or no arguments)
+### Default Usage Table (usage command or no arguments)
 
 - Shows all API keys in a compact table format
 - Columns: Name | Usage | Limit | Remaining $ | Remaining %
@@ -29,7 +29,7 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 - Includes both limited and unlimited keys
 - Terminal width-aware formatting
 
-### Remaining Balance View (--remaining)
+### Remaining Balance View (remaining command)
 
 - Shows only keys with usage limits
 - Filters and sorts by remaining amounts
@@ -37,7 +37,7 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 - Sorted by remaining amount (descending)
 - Same table format as usage view
 
-### Detailed Information View (--info)
+### Detailed Information View (info command)
 
 - Shows comprehensive account information including:
   - Account name/label
@@ -81,32 +81,42 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
    - **Remaining**: Filtered table showing keys approaching limits
    - **Info**: Detailed account and key information
 
-## Command Line Options
+## Commands
 
-- `--usage`: Show API key usage in a compact table format (default behavior)
-- `--info`: Show detailed account information and API key details instead of compact usage table
+- `usage`: Show API key usage in a compact table format (default behavior)
+- `info`: Show detailed account information and API key details instead of compact usage table
   - Displays comprehensive account information (usage, limits, tier status, rate limits)
   - Shows individual API key details with masked key values for security
   - Multi-line format with complete metadata for each key
-- `--remaining [THRESHOLD]`: Show keys sorted by remaining amount with optional threshold filtering
+- `remaining [THRESHOLD]`: Show keys sorted by remaining amount with optional threshold filtering
   - Without argument: Show all keys with limits, sorted by dollars remaining (descending)
-  - With dollar amount: Show keys with less than specified amount remaining (e.g., `--remaining 10`)
-  - With percentage: Show keys with less than specified percentage remaining (e.g., `--remaining 25%`)
-- `--reset`: Reset configuration by deleting the stored API key
-- `--config-path`: Show the path to the configuration file and exit
+  - With dollar amount: Show keys with less than specified amount remaining (e.g., `remaining 10`)
+  - With percentage: Show keys with less than specified percentage remaining (e.g., `remaining 25%`)
+- `reload AMOUNT [--dry-run]`: Reload API keys to ensure they have at least the specified dollar amount remaining
+  - Example: `reload 5` ensures all keys have at least $5 remaining
+  - Use `--dry-run` to preview changes without making them
+- `limit AMOUNT [--dry-run]`: Limit API keys by reducing any limits above the specified dollar amount
+  - Example: `limit 50` reduces any key limits above $50 to $50
+  - Use `--dry-run` to preview changes without making them
+- `reset`: Reset configuration by deleting the stored API key
+- `config-path`: Show the path to the configuration file and exit
 - `--version`: Display version information
 
 ### Examples
 
 ```bash
 openrouter-control                   # Show compact usage table (default)
-openrouter-control --usage           # Show compact usage table (explicit)
-openrouter-control --info            # Show detailed account info and API key details
-openrouter-control --remaining       # Show all keys with limits, sorted by dollars remaining
-openrouter-control --remaining 10    # Show keys with less than $10 remaining
-openrouter-control --remaining 25%   # Show keys with less than 25% remaining
-openrouter-control --reset           # Reset stored configuration
-openrouter-control --config-path     # Show configuration file path
+openrouter-control usage             # Show compact usage table (explicit)
+openrouter-control info              # Show detailed account info and API key details
+openrouter-control remaining         # Show all keys with limits, sorted by dollars remaining
+openrouter-control remaining 10      # Show keys with less than $10 remaining
+openrouter-control remaining 25%     # Show keys with less than 25% remaining
+openrouter-control reload 5          # Ensure all API keys have at least $5 remaining
+openrouter-control limit 50          # Reduce any API key limits above $50 to $50
+openrouter-control reload 5 --dry-run      # Show what reload 5 would do without making changes
+openrouter-control limit 50 --dry-run      # Show what limit 50 would do without making changes
+openrouter-control reset             # Reset stored configuration
+openrouter-control config-path       # Show configuration file path
 ```
 
 ## Error Handling

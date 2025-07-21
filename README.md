@@ -27,35 +27,41 @@ chmod +x openrouter-control
 ./openrouter-control
 ```
 
-### Command-line Options
+### Commands
 
-- `--help` - Show help message and available options
-- `--usage` - Show API key usage in a compact table format (default behavior)
-- `--info` - Show detailed account information and API key details
+- `--help` - Show help message and available commands
+- `usage` - Show API key usage in a compact table format (default behavior)
+- `info` - Show detailed account information and API key details
   - Displays comprehensive account information (name, usage, limits, tier status, rate limits)
   - Shows individual API key details with masked key values for security
   - Multi-line format providing complete metadata for each key
-- `--remaining [THRESHOLD]` - Show keys sorted by remaining amount with optional threshold filtering
+- `remaining [THRESHOLD]` - Show keys sorted by remaining amount with optional threshold filtering
+- `reload AMOUNT [--dry-run]` - Reload API keys to ensure they have at least the specified dollar amount remaining
+- `limit AMOUNT [--dry-run]` - Limit API keys by reducing any limits above the specified dollar amount
 - `--version` - Show version information
-- `--config-path` - Display the path to the configuration file
-- `--reset` - Reset configuration by deleting the stored API key
+- `config-path` - Display the path to the configuration file
+- `reset` - Reset configuration by deleting the stored API key
 
 ### Examples
 
 ```bash
 python openrouter-control                   # Show compact usage table (default)
-python openrouter-control --usage           # Show compact usage table (explicit)
-python openrouter-control --info            # Show detailed account info and API key details
-python openrouter-control --remaining       # Show all keys with limits, sorted by dollars remaining
-python openrouter-control --remaining 10    # Show keys with less than $10 remaining
-python openrouter-control --remaining 25%   # Show keys with less than 25% remaining
-python openrouter-control --reset           # Reset stored API key
-python openrouter-control --config-path     # Show config file location
+python openrouter-control usage             # Show compact usage table (explicit)
+python openrouter-control info              # Show detailed account info and API key details
+python openrouter-control remaining         # Show all keys with limits, sorted by dollars remaining
+python openrouter-control remaining 10      # Show keys with less than $10 remaining
+python openrouter-control remaining 25%     # Show keys with less than 25% remaining
+python openrouter-control reload 5          # Ensure all API keys have at least $5 remaining
+python openrouter-control limit 50          # Reduce any API key limits above $50 to $50
+python openrouter-control reload 5 --dry-run      # Show what reload 5 would do without making changes
+python openrouter-control limit 50 --dry-run      # Show what limit 50 would do without making changes
+python openrouter-control reset             # Reset stored API key
+python openrouter-control config-path       # Show config file location
 ```
 
 ### Display Modes
 
-#### Default Usage Table (default, --usage)
+#### Default Usage Table (default, usage command)
 
 Shows all API keys in a compact table with columns:
 
@@ -65,7 +71,7 @@ Shows all API keys in a compact table with columns:
 - **Remaining $**: Remaining dollars available
 - **Remaining %**: Remaining percentage of limit
 
-#### Remaining Balance View (--remaining)
+#### Remaining Balance View (remaining command)
 
 Shows only keys with usage limits, useful for monitoring keys approaching their limits:
 
@@ -74,7 +80,7 @@ Shows only keys with usage limits, useful for monitoring keys approaching their 
 - Sorted by remaining amount (descending)
 - Optional threshold filtering with dollar amounts or percentages
 
-#### Detailed Information View (--info)
+#### Detailed Information View (info command)
 
 Shows comprehensive information including:
 
@@ -125,16 +131,16 @@ The tool stores your provisioning key in a configuration file in a platform-appr
 - **macOS**: `~/Library/Application Support/openrouter-control/openrouter-control.json`
 - **Linux**: `~/.config/openrouter-control/openrouter-control.json`
 
-The exact location is determined by the `platformdirs` library for your operating system. Use `--config-path` to see the exact path on your system.
+The exact location is determined by the `platformdirs` library for your operating system. Use `config-path` to see the exact path on your system.
 
-To reset your configuration (e.g., to use a different API key), use the `--reset` option or manually delete the configuration file.
+To reset your configuration (e.g., to use a different API key), use the `reset` command or manually delete the configuration file.
 
 ## Security
 
 - API keys are stored locally on your machine only
 - Provisioning key input is hidden using secure password entry
-- In detailed view (--info), only the first 8 and last 4 characters of API keys are shown for security
-- Compact table views (default and --remaining) don't display any API key values for enhanced security
+- In detailed view (info command), only the first 8 and last 4 characters of API keys are shown for security
+- Compact table views (default and remaining commands) don't display any API key values for enhanced security
 - The configuration file should be kept secure and not shared
 
 ## Requirements
@@ -148,10 +154,12 @@ To reset your configuration (e.g., to use a different API key), use the `--reset
 - **Multiple Display Modes**: Compact table, detailed information, or filtered remaining balance views
 - **Smart Table Formatting**: Automatically adjusts column widths based on content and terminal size
 - **Usage Monitoring**: Track current usage, limits, remaining dollars, and remaining percentages
-- **Threshold Filtering**: Filter keys by dollar amount or percentage remaining using `--remaining`
+- **Threshold Filtering**: Filter keys by dollar amount or percentage remaining using `remaining` command
+- **API Key Management**: Reload keys with minimum remaining amounts or set maximum limits
 - **Flexible Sorting**: Alphabetical by name (usage mode) or by remaining amount (remaining mode)
 - **Cross-platform Configuration Storage**: Works on Windows, macOS, and Linux
 - **Secure API Key Validation**: Validates keys before storage
 - **Comprehensive Account Information**: View account details, usage limits, and tier status
 - **Terminal Width Awareness**: Tables automatically adapt to terminal width
+- **Dry Run Mode**: Preview changes before making them with `--dry-run` flag
 - **Error Handling**: User-friendly error messages and graceful failure handling

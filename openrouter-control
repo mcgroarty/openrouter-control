@@ -703,71 +703,70 @@ def main():
         epilog='''
 Examples:
   %(prog)s                   # Show compact usage table for all API keys (default)
-  %(prog)s --usage           # Show compact usage table for all API keys (same as default)
-  %(prog)s --info            # Show detailed account info and API key details
-  %(prog)s --remaining       # Show all keys with limits, sorted by dollars remaining (descending)
-  %(prog)s --remaining 10    # Show keys with less than $10 remaining
-  %(prog)s --remaining 25%%   # Show keys with less than 25%% remaining
-  %(prog)s --reload 5        # Ensure all API keys have at least $5 remaining
-  %(prog)s --limit 50        # Reduce any API key limits above $50 to $50
-  %(prog)s --reload 5 --dry-run    # Show what --reload 5 would do without making changes
-  %(prog)s --limit 50 --dry-run    # Show what --limit 50 would do without making changes
-  %(prog)s --reset           # Reset configuration (delete stored API key)
-  %(prog)s --config-path     # Show configuration file path
+  %(prog)s usage             # Show compact usage table for all API keys (same as default)
+  %(prog)s info              # Show detailed account info and API key details
+  %(prog)s remaining         # Show all keys with limits, sorted by dollars remaining (descending)
+  %(prog)s remaining 10      # Show keys with less than $10 remaining
+  %(prog)s remaining 25%%     # Show keys with less than 25%% remaining
+  %(prog)s reload 5          # Ensure all API keys have at least $5 remaining
+  %(prog)s limit 50          # Reduce any API key limits above $50 to $50
+  %(prog)s reload 5 --dry-run      # Show what reload 5 would do without making changes
+  %(prog)s limit 50 --dry-run      # Show what limit 50 would do without making changes
+  %(prog)s reset             # Reset configuration (delete stored API key)
+  %(prog)s config-path       # Show configuration file path
         ''',
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
     
-    parser.add_argument(
-        '--usage',
-        action='store_true',
-        help='Show API key usage in a compact table format (default behavior)'
+def main():
+    """Entry point"""
+    parser = argparse.ArgumentParser(
+        description='OpenRouter Control - Command-line tool for managing OpenRouter API keys',
+        epilog='''
+Examples:
+  %(prog)s                   # Show compact usage table for all API keys (default)
+  %(prog)s usage             # Show compact usage table for all API keys (same as default)
+  %(prog)s info              # Show detailed account info and API key details
+  %(prog)s remaining         # Show all keys with limits, sorted by dollars remaining (descending)
+  %(prog)s remaining 10      # Show keys with less than $10 remaining
+  %(prog)s remaining 25%%     # Show keys with less than 25%% remaining
+  %(prog)s reload 5          # Ensure all API keys have at least $5 remaining
+  %(prog)s limit 50          # Reduce any API key limits above $50 to $50
+  %(prog)s reload 5 --dry-run      # Show what reload 5 would do without making changes
+  %(prog)s limit 50 --dry-run      # Show what limit 50 would do without making changes
+  %(prog)s reset             # Reset configuration (delete stored API key)
+  %(prog)s config-path       # Show configuration file path
+        ''',
+        formatter_class=argparse.RawDescriptionHelpFormatter
     )
     
-    parser.add_argument(
-        '--info',
-        action='store_true',
-        help='Show detailed account information and API key details instead of compact usage table'
-    )
+    subparsers = parser.add_subparsers(dest='command', help='Available commands')
     
-    parser.add_argument(
-        '--remaining',
-        nargs='?',
-        const='',
-        help='Show keys sorted by remaining amount. Optional argument: threshold (e.g., "10" for $10, "25%%" for 25%%)'
-    )
+    # Usage command (also default)
+    usage_parser = subparsers.add_parser('usage', help='Show API key usage in a compact table format (default behavior)')
     
-    parser.add_argument(
-        '--reset',
-        action='store_true',
-        help='Reset configuration by deleting the stored API key'
-    )
+    # Info command
+    info_parser = subparsers.add_parser('info', help='Show detailed account information and API key details')
     
-    parser.add_argument(
-        '--config-path',
-        action='store_true',
-        help='Show the path to the configuration file and exit'
-    )
+    # Remaining command
+    remaining_parser = subparsers.add_parser('remaining', help='Show keys sorted by remaining amount')
+    remaining_parser.add_argument('threshold', nargs='?', help='Threshold (e.g., "10" for $10, "25%%" for 25%%)')
     
-    parser.add_argument(
-        '--reload',
-        type=float,
-        metavar='AMOUNT',
-        help='Reload API keys to ensure they have at least the specified dollar amount remaining (e.g., "5" or "5.00")'
-    )
+    # Reset command
+    reset_parser = subparsers.add_parser('reset', help='Reset configuration by deleting the stored API key')
     
-    parser.add_argument(
-        '--limit',
-        type=float,
-        metavar='AMOUNT',
-        help='Limit API keys by reducing any limits above the specified dollar amount (e.g., "50" or "50.00")'
-    )
+    # Config-path command
+    config_path_parser = subparsers.add_parser('config-path', help='Show the path to the configuration file and exit')
     
-    parser.add_argument(
-        '--dry-run',
-        action='store_true',
-        help='Show what changes would be made without actually executing them (use with --reload or --limit)'
-    )
+    # Reload command
+    reload_parser = subparsers.add_parser('reload', help='Reload API keys to ensure they have at least the specified dollar amount remaining')
+    reload_parser.add_argument('amount', type=float, help='Dollar amount (e.g., "5" or "5.00")')
+    reload_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
+    
+    # Limit command
+    limit_parser = subparsers.add_parser('limit', help='Limit API keys by reducing any limits above the specified dollar amount')
+    limit_parser.add_argument('amount', type=float, help='Dollar amount (e.g., "50" or "50.00")')
+    limit_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
     
     parser.add_argument(
         '--version',
@@ -780,11 +779,11 @@ Examples:
     app = OpenRouterControl()
     
     # Handle special commands
-    if args.config_path:
+    if args.command == 'config-path':
         print(f"Configuration file: {app.config_file}")
         return
     
-    if args.reset:
+    if args.command == 'reset':
         if app.config_file.exists():
             app.config_file.unlink()
             print(f"Configuration reset. Deleted: {app.config_file}")
@@ -792,63 +791,53 @@ Examples:
             print("No configuration file found to reset.")
         return
     
-    # Validate argument combinations
-    modification_args = [args.reload, args.limit]
-    display_args = [args.info, args.remaining is not None, args.usage]
+    # Set up arguments for the main run method
+    show_info = args.command == 'info'
+    show_remaining = args.command == 'remaining'
+    reload_amount = getattr(args, 'amount', None) if args.command == 'reload' else None
+    limit_amount = getattr(args, 'amount', None) if args.command == 'limit' else None
+    dry_run = getattr(args, 'dry_run', False)
     
-    if any(modification_args) and any(display_args):
-        print("Error: Cannot combine modification options (--reload, --limit) with display options (--info, --remaining, --usage).")
-        sys.exit(1)
+    # Parse remaining threshold if provided
+    remaining_threshold = None
+    remaining_use_percentage = False
     
-    if args.dry_run and not any(modification_args):
-        print("Error: --dry-run can only be used with modification options (--reload or --limit).")
-        sys.exit(1)
+    if show_remaining and hasattr(args, 'threshold') and args.threshold:
+        threshold_str = args.threshold.strip()
+        if threshold_str.endswith('%'):
+            # Percentage threshold
+            try:
+                remaining_threshold = float(threshold_str[:-1])
+                remaining_use_percentage = True
+            except ValueError:
+                print(f"Error: Invalid percentage value '{threshold_str}'. Please use a number followed by %.")
+                sys.exit(1)
+        else:
+            # Dollar threshold
+            try:
+                remaining_threshold = float(threshold_str)
+                remaining_use_percentage = False
+            except ValueError:
+                print(f"Error: Invalid dollar value '{threshold_str}'. Please use a number.")
+                sys.exit(1)
     
-    if args.reload is not None and args.reload <= 0:
+    # Validate reload/limit amounts
+    if reload_amount is not None and reload_amount <= 0:
         print("Error: Reload amount must be positive.")
         sys.exit(1)
         
-    if args.limit is not None and args.limit <= 0:
+    if limit_amount is not None and limit_amount <= 0:
         print("Error: Limit amount must be positive.")
         sys.exit(1)
     
-    # Parse remaining argument if provided
-    remaining_threshold = None
-    remaining_use_percentage = False
-    show_remaining = args.remaining is not None
-    
-    if show_remaining:
-        if args.remaining == '':
-            # --remaining without argument: show all keys sorted by dollars remaining
-            remaining_threshold = None
-            remaining_use_percentage = False
-        else:
-            # Parse the threshold value
-            threshold_str = args.remaining.strip()
-            if threshold_str.endswith('%'):
-                # Percentage threshold
-                try:
-                    remaining_threshold = float(threshold_str[:-1])
-                    remaining_use_percentage = True
-                except ValueError:
-                    print(f"Error: Invalid percentage value '{threshold_str}'. Please use a number followed by %.")
-                    sys.exit(1)
-            else:
-                # Dollar threshold
-                try:
-                    remaining_threshold = float(threshold_str)
-                    remaining_use_percentage = False
-                except ValueError:
-                    print(f"Error: Invalid dollar value '{threshold_str}'. Please use a number.")
-                    sys.exit(1)
-    
+    if dry_run and not (reload_amount is not None or limit_amount is not None):
+        print("Error: --dry-run can only be used with reload or limit commands.")
+        sys.exit(1)
     # Normal operation
-    # show_info is True only when --info is explicitly specified
-    # Default behavior (no args or --usage) shows usage table
     try:
-        app.run(show_info=args.info, show_remaining=show_remaining, remaining_threshold=remaining_threshold, 
-                remaining_use_percentage=remaining_use_percentage, reload_amount=args.reload, limit_amount=args.limit, 
-                dry_run=args.dry_run)
+        app.run(show_info=show_info, show_remaining=show_remaining, remaining_threshold=remaining_threshold, 
+                remaining_use_percentage=remaining_use_percentage, reload_amount=reload_amount, limit_amount=limit_amount, 
+                dry_run=dry_run)
     except KeyboardInterrupt:
         print("\nOperation cancelled by user.")
         sys.exit(0)
