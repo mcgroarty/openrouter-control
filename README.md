@@ -17,10 +17,10 @@ A cross-platform command-line tool to manage OpenRouter API keys with comprehens
 Simply run the script:
 
 ```bash
-python openrouter-control
+./openrouter-control
 ```
 
-Or make it executable and run directly (on Unix-like systems):
+Or with Python explicitly (if not made executable):
 
 ```bash
 chmod +x openrouter-control
@@ -35,7 +35,7 @@ chmod +x openrouter-control
   - Displays comprehensive account information (name, usage, limits, tier status, rate limits)
   - Shows individual API key details with masked key values for security
   - Multi-line format providing complete metadata for each key
-- `remaining [THRESHOLDS...]` - Show keys sorted by remaining amount with optional threshold filtering
+- `audit [THRESHOLDS...]` - Show keys sorted by remaining amount with optional threshold filtering
   - Support for multiple threshold types: dollar amounts and percentages
   - Use OR logic: show keys matching either threshold (creates a superset)
   - Maximum one dollar threshold and one percentage threshold allowed
@@ -52,25 +52,25 @@ chmod +x openrouter-control
 ### Examples
 
 ```bash
-python openrouter-control                   # Show compact usage table (default)
-python openrouter-control usage             # Show compact usage table (explicit)
-python openrouter-control info              # Show detailed account info and API key details
-python openrouter-control remaining         # Show all keys with limits, sorted by dollars remaining
-python openrouter-control remaining 10      # Show keys with less than $10 remaining
-python openrouter-control remaining 25%     # Show keys with less than 25% remaining
-python openrouter-control remaining 10 25%  # Show keys with less than $10 OR less than 25% remaining
-python openrouter-control remaining 5 50%   # Show keys with less than $5 OR less than 50% remaining
-python openrouter-control set-min 5 --hash abc12345          # Ensure API key abc12345 has at least $5 remaining
-python openrouter-control set-max 50 --hash abc12345         # Reduce API key abc12345 remaining amount to $50 if over
-python openrouter-control set 25 --hash abc12345            # Set API key abc12345 remaining amount to exactly $25
-python openrouter-control set-min 5 --all                    # Ensure all API keys have at least $5 remaining
-python openrouter-control set-max 50 --all                   # Reduce any API key remaining amounts above $50 to $50
-python openrouter-control set 25 --all                       # Set all API keys remaining amounts to exactly $25
-python openrouter-control set-min 5 --hash abc12345 --dry-run       # Show what set-min would do without making changes
-python openrouter-control set-max 50 --hash abc12345 --dry-run      # Show what set-max would do without making changes
-python openrouter-control set 25 --hash abc12345 --dry-run          # Show what set would do without making changes
-python openrouter-control reset             # Reset stored API key
-python openrouter-control config-path       # Show config file location
+./openrouter-control                   # Show compact usage table (default)
+./openrouter-control usage             # Show compact usage table (explicit)
+./openrouter-control info              # Show detailed account info and API key details
+./openrouter-control audit         # Show all keys with limits, sorted by dollars remaining
+./openrouter-control audit 10      # Show keys with less than $10 remaining
+./openrouter-control audit 25%     # Show keys with less than 25% remaining
+./openrouter-control audit 10 25%  # Show keys with less than $10 OR less than 25% remaining
+./openrouter-control audit 5 50%   # Show keys with less than $5 OR less than 50% remaining
+./openrouter-control set-min 5 --hash abc12345          # Ensure API key abc12345 has at least $5 remaining
+./openrouter-control set-max 50 --hash abc12345         # Reduce API key abc12345 remaining amount to $50 if over
+./openrouter-control set 25 --hash abc12345            # Set API key abc12345 remaining amount to exactly $25
+./openrouter-control set-min 5 --all                    # Ensure all API keys have at least $5 remaining
+./openrouter-control set-max 50 --all                   # Reduce any API key remaining amounts above $50 to $50
+./openrouter-control set 25 --all                       # Set all API keys remaining amounts to exactly $25
+./openrouter-control set-min 5 --hash abc12345 --dry-run       # Show what set-min would do without making changes
+./openrouter-control set-max 50 --hash abc12345 --dry-run      # Show what set-max would do without making changes
+./openrouter-control set 25 --hash abc12345 --dry-run          # Show what set would do without making changes
+./openrouter-control reset             # Reset stored API key
+./openrouter-control config-path       # Show config file location
 ```
 
 ### Display Modes
@@ -86,7 +86,7 @@ Shows all API keys in a compact table with columns:
 - **Remaining $**: Remaining dollars available
 - **Remaining %**: Remaining percentage of limit
 
-#### Remaining Balance View (remaining command)
+#### Audit Balance View (audit command)
 
 Shows only keys with usage limits, useful for monitoring keys approaching their limits:
 
@@ -122,9 +122,9 @@ Shows comprehensive information including:
 
 This mode provides the most comprehensive view for detailed account monitoring and API key management.
 
-### Threshold Filtering (remaining command)
+### Threshold Filtering (audit command)
 
-The `remaining` command supports flexible threshold filtering:
+The `audit` command supports flexible threshold filtering:
 
 **Supported Threshold Types:**
 
@@ -139,10 +139,10 @@ The `remaining` command supports flexible threshold filtering:
 
 **Examples:**
 
-- `remaining 10` - Keys with less than $10 remaining
-- `remaining 25%` - Keys with less than 25% remaining  
-- `remaining 10 25%` - Keys with less than $10 OR less than 25% remaining
-- `remaining 5 50%` - Keys with less than $5 OR less than 50% remaining
+- `audit 10` - Keys with less than $10 remaining
+- `audit 25%` - Keys with less than 25% remaining  
+- `audit 10 25%` - Keys with less than $10 OR less than 25% remaining
+- `audit 5 50%` - Keys with less than $5 OR less than 50% remaining
 
 **Validation:**
 
@@ -164,7 +164,7 @@ On the first run, the tool will:
 After the initial setup, the tool will display information based on the selected mode:
 
 - **Default/Usage mode**: Shows a compact table with all API keys, their usage, limits, and remaining amounts
-- **Remaining mode**: Shows only keys with limits, optionally filtered by threshold amounts
+- **Audit mode**: Shows only keys with limits, optionally filtered by threshold amounts
 - **Info mode**: Shows detailed account information and comprehensive API key details
 
 ## Configuration
@@ -184,7 +184,7 @@ To reset your configuration (e.g., to use a different API key), use the `reset` 
 - API keys are stored locally on your machine only
 - Provisioning key input is hidden using secure password entry
 - In detailed view (info command), only the first 8 and last 4 characters of API keys are shown for security
-- Compact table views (default and remaining commands) don't display any API key values for enhanced security
+- Compact table views (default and audit commands) don't display any API key values for enhanced security
 - The configuration file should be kept secure and not shared
 
 ## Requirements
@@ -195,7 +195,7 @@ To reset your configuration (e.g., to use a different API key), use the `reset` 
 
 ## Features
 
-- **Multiple Display Modes**: Compact table, detailed information, or filtered remaining balance views
+- **Multiple Display Modes**: Compact table, detailed information, or filtered audit balance views
 - **Smart Table Formatting**: Automatically adjusts column widths based on content and terminal size with intelligent truncation (name column first, then hash column to 8 characters minimum)
 - **Usage Monitoring**: Track current usage, limits, remaining dollars, and remaining percentages
 - **Hash Display**: Shows API key hash identifiers (first 8 characters) as the leftmost column in all table views for easy identification

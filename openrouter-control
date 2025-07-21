@@ -615,7 +615,7 @@ class OpenRouterControl:
             row = f"{hash_value:<{hash_width}} | {name:<{name_width}} | {data['usage_str']:<{usage_width}} | {data['limit_str']:<{limit_width}} | {data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}}"
             print(row)
     
-    def run(self, show_info=False, show_remaining=False, remaining_dollar_threshold=None, remaining_percent_threshold=None, 
+    def run(self, show_info=False, show_audit=False, audit_dollar_threshold=None, audit_percent_threshold=None, 
             set_min_amount=None, set_max_amount=None, set_amount=None, set_min_hash=None, set_max_hash=None, set_hash=None,
             set_min_all=False, set_max_all=False, set_all=False, dry_run=False):
         """Main application logic"""
@@ -646,7 +646,7 @@ class OpenRouterControl:
             config['provisioning_key'] = api_key
             self.save_config(config)
             print(f"\nAPI key saved to: {self.config_file}")
-            if not show_info and not show_remaining:
+            if not show_info and not show_audit:
                 print("Run the tool again to see API key usage.")
         else:
             # Use stored provisioning key
@@ -784,9 +784,9 @@ class OpenRouterControl:
                     else:
                         print("\nNo adjustments were needed or successful.")
                     
-            elif show_remaining:
-                # Show remaining table
-                self.display_remaining_table(api_keys, remaining_dollar_threshold, remaining_percent_threshold)
+            elif show_audit:
+                # Show audit table
+                self.display_remaining_table(api_keys, audit_dollar_threshold, audit_percent_threshold)
             elif show_info:
                 # Display account information
                 account_info = self.get_account_info(api_key)
@@ -812,11 +812,11 @@ Examples:
   %(prog)s                   # Show compact usage table for all API keys (default)
   %(prog)s usage             # Show compact usage table for all API keys (same as default)
   %(prog)s info              # Show detailed account info and API key details
-  %(prog)s remaining         # Show all keys with limits, sorted by dollars remaining (descending)
-  %(prog)s remaining 10      # Show keys with less than $10 remaining
-  %(prog)s remaining 25%%     # Show keys with less than 25%% remaining
-  %(prog)s remaining 10 25%%  # Show keys with less than $10 OR less than 25%% remaining
-  %(prog)s remaining 5 50%%   # Show keys with less than $5 OR less than 50%% remaining
+  %(prog)s audit             # Show all keys with limits, sorted by dollars remaining (descending)
+  %(prog)s audit 10      # Show keys with less than $10 remaining
+  %(prog)s audit 25%%     # Show keys with less than 25%% remaining
+  %(prog)s audit 10 25%%  # Show keys with less than $10 OR less than 25%% remaining
+  %(prog)s audit 5 50%%   # Show keys with less than $5 OR less than 50%% remaining
   %(prog)s set-min 5 --hash abc12345        # Ensure API key abc12345 has at least $5 remaining
   %(prog)s set-max 50 --hash abc12345       # Reduce API key abc12345 remaining amount to $50 if over
   %(prog)s set 25 --hash abc12345           # Set API key abc12345 remaining amount to exactly $25
@@ -840,9 +840,9 @@ Examples:
     # Info command
     info_parser = subparsers.add_parser('info', help='Show detailed account information and API key details')
     
-    # Remaining command
-    remaining_parser = subparsers.add_parser('remaining', help='Show keys sorted by remaining amount')
-    remaining_parser.add_argument('thresholds', nargs='*', help='Thresholds (e.g., "10" for $10, "25%%" for 25%%). Multiple thresholds create a superset.')
+    # Audit command
+    audit_parser = subparsers.add_parser('audit', help='Show keys sorted by remaining amount')
+    audit_parser.add_argument('thresholds', nargs='*', help='Thresholds (e.g., "10" for $10, "25%%" for 25%%). Multiple thresholds create a superset.')
     
     # Reset command
     reset_parser = subparsers.add_parser('reset', help='Reset configuration by deleting the stored API key')
@@ -896,7 +896,7 @@ Examples:
     
     # Set up arguments for the main run method
     show_info = args.command == 'info'
-    show_remaining = args.command == 'remaining'
+    show_audit = args.command == 'audit'
     set_min_amount = getattr(args, 'amount', None) if args.command == 'set-min' else None
     set_max_amount = getattr(args, 'amount', None) if args.command == 'set-max' else None
     set_amount = getattr(args, 'amount', None) if args.command == 'set' else None
@@ -908,30 +908,30 @@ Examples:
     set_all = getattr(args, 'all', False) if args.command == 'set' else False
     dry_run = getattr(args, 'dry_run', False)
     
-    # Parse remaining thresholds if provided
-    remaining_dollar_threshold = None
-    remaining_percent_threshold = None
+    # Parse audit thresholds if provided
+    audit_dollar_threshold = None
+    audit_percent_threshold = None
     
-    if show_remaining and hasattr(args, 'thresholds') and args.thresholds:
+    if show_audit and hasattr(args, 'thresholds') and args.thresholds:
         for threshold_str in args.thresholds:
             threshold_str = threshold_str.strip()
             if threshold_str.endswith('%'):
                 # Percentage threshold
-                if remaining_percent_threshold is not None:
+                if audit_percent_threshold is not None:
                     print(f"Error: Multiple percentage thresholds specified. Only one percentage threshold is allowed.")
                     sys.exit(1)
                 try:
-                    remaining_percent_threshold = float(threshold_str[:-1])
+                    audit_percent_threshold = float(threshold_str[:-1])
                 except ValueError:
                     print(f"Error: Invalid percentage value '{threshold_str}'. Please use a number followed by %.")
                     sys.exit(1)
             else:
                 # Dollar threshold
-                if remaining_dollar_threshold is not None:
+                if audit_dollar_threshold is not None:
                     print(f"Error: Multiple dollar thresholds specified. Only one dollar threshold is allowed.")
                     sys.exit(1)
                 try:
-                    remaining_dollar_threshold = float(threshold_str)
+                    audit_dollar_threshold = float(threshold_str)
                 except ValueError:
                     print(f"Error: Invalid dollar value '{threshold_str}'. Please use a number.")
                     sys.exit(1)
@@ -988,8 +988,8 @@ Examples:
         sys.exit(1)
     # Normal operation
     try:
-        app.run(show_info=show_info, show_remaining=show_remaining, remaining_dollar_threshold=remaining_dollar_threshold, 
-                remaining_percent_threshold=remaining_percent_threshold, set_min_amount=set_min_amount, set_max_amount=set_max_amount,
+        app.run(show_info=show_info, show_audit=show_audit, audit_dollar_threshold=audit_dollar_threshold, 
+                audit_percent_threshold=audit_percent_threshold, set_min_amount=set_min_amount, set_max_amount=set_max_amount,
                 set_amount=set_amount, set_min_hash=set_min_hash, set_max_hash=set_max_hash, set_hash=set_hash,
                 set_min_all=set_min_all, set_max_all=set_max_all, set_all=set_all, dry_run=dry_run)
     except KeyboardInterrupt:

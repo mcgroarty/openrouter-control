@@ -8,7 +8,7 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 
 ## Features
 
-- **Multiple Display Modes**: Choose between compact usage tables, detailed information, or filtered remaining balance views
+- **Multiple Display Modes**: Choose between compact usage tables, detailed information, or filtered audit balance views
 - **Smart Table Formatting**: Automatically adjusts column widths based on content and terminal size with intelligent truncation (name column first, then hash column to 8 characters minimum)
 - **Usage Monitoring**: View current usage, limits, remaining dollars, and remaining percentages for all API keys
 - **Hash Display**: Shows API key hash identifiers (first 8 characters) as the leftmost column for easy identification and management
@@ -31,7 +31,7 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 - Includes both limited and unlimited keys
 - Terminal width-aware formatting
 
-### Remaining Balance View (remaining command)
+### Audit Balance View (audit command)
 
 - Shows only keys with usage limits
 - Filters and sorts by remaining amounts
@@ -119,7 +119,7 @@ openrouter-control set 30 --hash def67890 --dry-run
 2. Validates that the stored key is still valid
 3. Displays information according to selected mode:
    - **Default/Usage**: Compact table with usage and remaining amounts
-   - **Remaining**: Filtered table showing keys approaching limits
+   - **Audit**: Filtered table showing keys approaching limits
    - **Info**: Detailed account and key information
 
 ## Commands
@@ -129,11 +129,11 @@ openrouter-control set 30 --hash def67890 --dry-run
   - Displays comprehensive account information (usage, limits, tier status, rate limits)
   - Shows individual API key details with masked key values for security
   - Multi-line format with complete metadata for each key
-- `remaining [THRESHOLDS...]`: Show keys sorted by remaining amount with optional threshold filtering
+- `audit [THRESHOLDS...]`: Show keys sorted by remaining amount with optional threshold filtering
   - Without arguments: Show all keys with limits, sorted by dollars remaining (descending)
-  - With dollar amount: Show keys with less than specified amount remaining (e.g., `remaining 10`)
-  - With percentage: Show keys with less than specified percentage remaining (e.g., `remaining 25%`)
-  - With both: Show keys matching either threshold using OR logic (e.g., `remaining 10 25%`)
+  - With dollar amount: Show keys with less than specified amount remaining (e.g., `audit 10`)
+  - With percentage: Show keys with less than specified percentage remaining (e.g., `audit 25%`)
+  - With both: Show keys matching either threshold using OR logic (e.g., `audit 10 25%`)
   - Supports one dollar threshold and one percentage threshold maximum
 - `set-min AMOUNT --hash HASH [--dry-run]`: Set minimum API key remaining amount to ensure the specified key has at least the specified dollar amount remaining
   - Example: `set-min 5 --hash abc12345` ensures the API key with hash abc12345 has at least $5 remaining
@@ -163,11 +163,11 @@ openrouter-control set 30 --hash def67890 --dry-run
 openrouter-control                   # Show compact usage table (default)
 openrouter-control usage             # Show compact usage table (explicit)
 openrouter-control info              # Show detailed account info and API key details
-openrouter-control remaining         # Show all keys with limits, sorted by dollars remaining
-openrouter-control remaining 10      # Show keys with less than $10 remaining
-openrouter-control remaining 25%     # Show keys with less than 25% remaining
-openrouter-control remaining 10 25%  # Show keys with less than $10 OR less than 25% remaining
-openrouter-control remaining 5 50%   # Show keys with less than $5 OR less than 50% remaining
+openrouter-control audit         # Show all keys with limits, sorted by dollars remaining
+openrouter-control audit 10      # Show keys with less than $10 remaining
+openrouter-control audit 25%     # Show keys with less than 25% remaining
+openrouter-control audit 10 25%  # Show keys with less than $10 OR less than 25% remaining
+openrouter-control audit 5 50%   # Show keys with less than $5 OR less than 50% remaining
 openrouter-control set-min 5 --hash abc12345     # Ensure API key abc12345 has at least $5 remaining
 openrouter-control set-max 50 --hash abc12345    # Reduce API key abc12345 remaining amount to $50 if over
 openrouter-control set 25 --hash abc12345        # Set API key abc12345 remaining amount to exactly $25
@@ -183,7 +183,7 @@ openrouter-control config-path       # Show configuration file path
 
 ## Threshold Filtering
 
-The `remaining` command supports flexible threshold filtering with the following behavior:
+The `audit` command supports flexible threshold filtering with the following behavior:
 
 ### Supported Threshold Types
 
@@ -204,10 +204,10 @@ The `remaining` command supports flexible threshold filtering with the following
 
 ### Threshold Examples
 
-- `remaining 10` - Keys with less than $10 remaining
-- `remaining 25%` - Keys with less than 25% remaining  
-- `remaining 10 25%` - Keys with less than $10 OR less than 25% remaining
-- `remaining 5 50%` - Keys with less than $5 OR less than 50% remaining
+- `audit 10` - Keys with less than $10 remaining
+- `audit 25%` - Keys with less than 25% remaining  
+- `audit 10 25%` - Keys with less than $10 OR less than 25% remaining
+- `audit 5 50%` - Keys with less than $5 OR less than 50% remaining
 
 ## Error Handling
 
