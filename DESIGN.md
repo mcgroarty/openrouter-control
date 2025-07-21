@@ -98,11 +98,11 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
   - With percentage: Show keys with less than specified percentage remaining (e.g., `remaining 25%`)
   - With both: Show keys matching either threshold using OR logic (e.g., `remaining 10 25%`)
   - Supports one dollar threshold and one percentage threshold maximum
-- `reload AMOUNT [--dry-run]`: Reload API keys to ensure they have at least the specified dollar amount remaining
-  - Example: `reload 5` ensures all keys have at least $5 remaining
+- `set-min AMOUNT [--dry-run]`: Set minimum API key remaining amounts to ensure they have at least the specified dollar amount remaining
+  - Example: `set-min 5` ensures all keys have at least $5 remaining
   - Use `--dry-run` to preview changes without making them
-- `limit AMOUNT [--dry-run]`: Limit API keys by reducing any remaining amounts above the specified dollar amount
-  - Example: `limit 50` reduces any key remaining amounts above $50 to $50
+- `set-max AMOUNT [--dry-run]`: Set maximum API key remaining amounts by reducing any remaining amounts above the specified dollar amount
+  - Example: `set-max 50` reduces any key remaining amounts above $50 to $50
   - Use `--dry-run` to preview changes without making them
 - `reset`: Reset configuration by deleting the stored API key
 - `config-path`: Show the path to the configuration file and exit
@@ -119,10 +119,10 @@ openrouter-control remaining 10      # Show keys with less than $10 remaining
 openrouter-control remaining 25%     # Show keys with less than 25% remaining
 openrouter-control remaining 10 25%  # Show keys with less than $10 OR less than 25% remaining
 openrouter-control remaining 5 50%   # Show keys with less than $5 OR less than 50% remaining
-openrouter-control reload 5          # Ensure all API keys have at least $5 remaining
-openrouter-control limit 50          # Reduce any API key remaining amounts above $50 to $50
-openrouter-control reload 5 --dry-run      # Show what reload 5 would do without making changes
-openrouter-control limit 50 --dry-run      # Show what limit 50 would do without making changes
+openrouter-control set-min 5          # Ensure all API keys have at least $5 remaining
+openrouter-control set-max 50         # Reduce any API key remaining amounts above $50 to $50
+openrouter-control set-min 5 --dry-run      # Show what set-min 5 would do without making changes
+openrouter-control set-max 50 --dry-run     # Show what set-max 50 would do without making changes
 openrouter-control reset             # Reset stored configuration
 openrouter-control config-path       # Show configuration file path
 ```

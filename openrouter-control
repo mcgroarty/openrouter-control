@@ -616,7 +616,7 @@ class OpenRouterControl:
             print(row)
     
     def run(self, show_info=False, show_remaining=False, remaining_dollar_threshold=None, remaining_percent_threshold=None, 
-            reload_amount=None, limit_amount=None, dry_run=False):
+            set_min_amount=None, set_max_amount=None, dry_run=False):
         """Main application logic"""
         config = self.load_config()
         
@@ -661,8 +661,8 @@ class OpenRouterControl:
         # List API keys
         api_keys = self.list_api_keys(api_key)
         if api_keys is not None:
-            # Handle reload and limit operations
-            if reload_amount is not None or limit_amount is not None:
+            # Handle set-min and set-max operations
+            if set_min_amount is not None or set_max_amount is not None:
                 adjustments = []
                 
                 if dry_run:
@@ -678,7 +678,7 @@ class OpenRouterControl:
                     usage = key_info.get('usage', 0.0)
                     old_limit = key_info.get('limit')
                     
-                    # Skip keys without limits for reload/limit operations
+                    # Skip keys without limits for set-min/set-max operations
                     if old_limit is None:
                         if not dry_run:
                             print(f"Skipping '{name}' - no existing limit")
@@ -688,21 +688,21 @@ class OpenRouterControl:
                     needs_update = False
                     operation_reason = ""
                     
-                    if reload_amount is not None:
-                        # Reload: ensure remaining amount is at least reload_amount
+                    if set_min_amount is not None:
+                        # Set-min: ensure remaining amount is at least set_min_amount
                         remaining = max(0, old_limit - usage)
-                        if remaining < reload_amount:
-                            new_limit = usage + reload_amount
+                        if remaining < set_min_amount:
+                            new_limit = usage + set_min_amount
                             needs_update = True
-                            operation_reason = f"reload to ensure ${reload_amount:.4f} remaining"
+                            operation_reason = f"set-min to ensure ${set_min_amount:.4f} remaining"
                     
-                    if limit_amount is not None:
-                        # Limit: reduce remaining amount if over the limit_amount
+                    if set_max_amount is not None:
+                        # Set-max: reduce remaining amount if over the set_max_amount
                         remaining = max(0, old_limit - usage)
-                        if remaining > limit_amount:
-                            new_limit = usage + limit_amount
+                        if remaining > set_max_amount:
+                            new_limit = usage + set_max_amount
                             needs_update = True
-                            operation_reason = f"limit remaining to ${limit_amount:.4f}"
+                            operation_reason = f"set-max remaining to ${set_max_amount:.4f}"
                     
                     if needs_update:
                         if dry_run:
@@ -729,12 +729,12 @@ class OpenRouterControl:
                                 print(f"✗ Failed to update '{name}'")
                     else:
                         if not dry_run:
-                            if reload_amount is not None:
+                            if set_min_amount is not None:
                                 remaining = max(0, old_limit - usage)
-                                print(f"'{name}' already has ${remaining:.4f} remaining (>= ${reload_amount:.4f})")
-                            if limit_amount is not None:
+                                print(f"'{name}' already has ${remaining:.4f} remaining (>= ${set_min_amount:.4f})")
+                            if set_max_amount is not None:
                                 remaining = max(0, old_limit - usage)
-                                print(f"'{name}' remaining ${remaining:.4f} is already <= ${limit_amount:.4f}")
+                                print(f"'{name}' remaining ${remaining:.4f} is already <= ${set_max_amount:.4f}")
                 
                 # Display results table
                 if adjustments:
@@ -782,10 +782,10 @@ Examples:
   %(prog)s remaining 25%%     # Show keys with less than 25%% remaining
   %(prog)s remaining 10 25%%  # Show keys with less than $10 OR less than 25%% remaining
   %(prog)s remaining 5 50%%   # Show keys with less than $5 OR less than 50%% remaining
-  %(prog)s reload 5          # Ensure all API keys have at least $5 remaining
-  %(prog)s limit 50          # Reduce any API key remaining amounts above $50 to $50
-  %(prog)s reload 5 --dry-run      # Show what reload 5 would do without making changes
-  %(prog)s limit 50 --dry-run      # Show what limit 50 would do without making changes
+  %(prog)s set-min 5         # Ensure all API keys have at least $5 remaining
+  %(prog)s set-max 50        # Reduce any API key remaining amounts above $50 to $50
+  %(prog)s set-min 5 --dry-run     # Show what set-min 5 would do without making changes
+  %(prog)s set-max 50 --dry-run    # Show what set-max 50 would do without making changes
   %(prog)s reset             # Reset configuration (delete stored API key)
   %(prog)s config-path       # Show configuration file path
         ''',
@@ -810,15 +810,15 @@ Examples:
     # Config-path command
     config_path_parser = subparsers.add_parser('config-path', help='Show the path to the configuration file and exit')
     
-    # Reload command
-    reload_parser = subparsers.add_parser('reload', help='Reload API keys to ensure they have at least the specified dollar amount remaining')
-    reload_parser.add_argument('amount', type=float, help='Dollar amount (e.g., "5" or "5.00")')
-    reload_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
+    # Set-min command
+    set_min_parser = subparsers.add_parser('set-min', help='Set minimum API key remaining amounts to ensure they have at least the specified dollar amount remaining')
+    set_min_parser.add_argument('amount', type=float, help='Dollar amount (e.g., "5" or "5.00")')
+    set_min_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
     
-    # Limit command
-    limit_parser = subparsers.add_parser('limit', help='Limit API keys by reducing any remaining amounts above the specified dollar amount')
-    limit_parser.add_argument('amount', type=float, help='Dollar amount (e.g., "5" or "5.00")')
-    limit_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
+    # Set-max command
+    set_max_parser = subparsers.add_parser('set-max', help='Set maximum API key remaining amounts by reducing any remaining amounts above the specified dollar amount')
+    set_max_parser.add_argument('amount', type=float, help='Dollar amount (e.g., "5" or "5.00")')
+    set_max_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
     
     parser.add_argument(
         '--version',
@@ -846,8 +846,8 @@ Examples:
     # Set up arguments for the main run method
     show_info = args.command == 'info'
     show_remaining = args.command == 'remaining'
-    reload_amount = getattr(args, 'amount', None) if args.command == 'reload' else None
-    limit_amount = getattr(args, 'amount', None) if args.command == 'limit' else None
+    set_min_amount = getattr(args, 'amount', None) if args.command == 'set-min' else None
+    set_max_amount = getattr(args, 'amount', None) if args.command == 'set-max' else None
     dry_run = getattr(args, 'dry_run', False)
     
     # Parse remaining thresholds if provided
@@ -878,22 +878,22 @@ Examples:
                     print(f"Error: Invalid dollar value '{threshold_str}'. Please use a number.")
                     sys.exit(1)
     
-    # Validate reload/limit amounts
-    if reload_amount is not None and reload_amount <= 0:
-        print("Error: Reload amount must be positive.")
+    # Validate set-min/set-max amounts
+    if set_min_amount is not None and set_min_amount <= 0:
+        print("Error: Set-min amount must be positive.")
         sys.exit(1)
         
-    if limit_amount is not None and limit_amount <= 0:
-        print("Error: Limit amount must be positive.")
+    if set_max_amount is not None and set_max_amount <= 0:
+        print("Error: Set-max amount must be positive.")
         sys.exit(1)
     
-    if dry_run and not (reload_amount is not None or limit_amount is not None):
-        print("Error: --dry-run can only be used with reload or limit commands.")
+    if dry_run and not (set_min_amount is not None or set_max_amount is not None):
+        print("Error: --dry-run can only be used with set-min or set-max commands.")
         sys.exit(1)
     # Normal operation
     try:
         app.run(show_info=show_info, show_remaining=show_remaining, remaining_dollar_threshold=remaining_dollar_threshold, 
-                remaining_percent_threshold=remaining_percent_threshold, reload_amount=reload_amount, limit_amount=limit_amount, 
+                remaining_percent_threshold=remaining_percent_threshold, set_min_amount=set_min_amount, set_max_amount=set_max_amount, 
                 dry_run=dry_run)
     except KeyboardInterrupt:
         print("\nOperation cancelled by user.")
