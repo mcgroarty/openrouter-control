@@ -355,26 +355,53 @@ class OpenRouterControl:
     
     def prompt_for_api_key(self) -> str:
         """Prompt user for OpenRouter provisioning key"""
+        print("🔑 OpenRouter Provisioning Key Required")
+        print("=" * 60)
         print("No OpenRouter provisioning key found in configuration.")
-        print("Please enter your OpenRouter provisioning key:")
+        print()
+        print("📋 WHAT THIS TOOL WILL DO WITH YOUR API KEY:")
+        print("   1. Validate the key by making a test request to OpenRouter")
+        print("   2. Store it locally in a configuration file for future use")
+        print("   3. Enable you to manage your OpenRouter API keys and budgets")
+        print()
+        print("🔒 SECURITY & STORAGE:")
+        print(f"   • Stored in: {self.config_file}")
+        print("   • File permissions: 600 (readable only by you)")
+        print("   • Format: JSON with your key encrypted in transit only")
+        print("   • No network transmission except to OpenRouter's official API")
+        print()
+        print("🗑️  HOW TO REMOVE YOUR KEY LATER:")
+        print(f"   • Delete config file: rm '{self.config_file}'")
+        print(f"   • Or use command: {Path(sys.argv[0]).name} reset")
+        print()
+        print("⚠️  IMPORTANT SECURITY NOTES:")
+        print("   • Only enter your key if you receieved this tool from a trusted source")
+        print("   • Your key will be stored in plain text on your local machine")
+        print("   • Ensure your system is secure and disk encryption is enabled")
+        print("   • You can revoke/regenerate the key in OpenRouter's dashboard anytime")
+        print()
+        print("Please enter your OpenRouter provisioning key below:")
+        print("(Input is hidden for security)")
+        print("=" * 60)
         
         max_attempts = 3
         for attempt in range(max_attempts):
-            api_key = getpass.getpass("API Key: ").strip()
+            api_key = getpass.getpass("🔑 Provisioning Key: ").strip()
             
             if not api_key:
-                print("Error: API key cannot be empty.")
+                print("❌ Error: API key cannot be empty.")
                 continue
             
             if not self.validate_api_key_format(api_key):
-                print("Error: Invalid API key format. Please check your key and try again.")
+                print("❌ Error: Invalid API key format. Please check your key and try again.")
                 if attempt < max_attempts - 1:
-                    print(f"Attempts remaining: {max_attempts - attempt - 1}")
+                    print(f"   Attempts remaining: {max_attempts - attempt - 1}")
                 continue
             
             return api_key
         
-        print("Maximum attempts exceeded. Exiting.")
+        print("❌ Maximum attempts exceeded. Exiting.")
+        print("💡 Tip: You can run this tool again anytime to retry.")
         sys.exit(1)
     
     def display_account_info(self, account_info: Dict[str, Any]):
@@ -878,36 +905,57 @@ class OpenRouterControl:
             api_key = self.prompt_for_api_key()
             
             # Validate the key
-            print("Validating API key...")
+            print("🔍 Validating API key with OpenRouter...")
             if not self.validate_api_key(api_key):
-                print("Error: Invalid API key or unable to connect to OpenRouter.")
+                print("❌ Error: Invalid API key or unable to connect to OpenRouter.")
                 sys.exit(1)
             
             # Get and display account info to confirm access
             account_info = self.get_account_info(api_key)
             if account_info:
-                print("API key validated successfully!")
+                print("✅ API key validated successfully!")
                 if show_info:
                     self.display_account_info(account_info)
             else:
-                print("Error: Unable to retrieve account information.")
+                print("❌ Error: Unable to retrieve account information.")
                 sys.exit(1)
             
             # Store the key
             config['provisioning_key'] = api_key
             self.save_config(config)
-            print(f"\nAPI key saved to: {self.config_file}")
+            print()
+            print("💾 PROVISIONING KEY STORED SECURELY")
+            print("=" * 50)
+            print(f"✅ Saved to: {self.config_file}")
+            print("🔒 File permissions: 600 (owner read/write only)")
+            print()
+            print("🛡️  SECURITY REMINDERS:")
+            print("   • Your key is stored locally in plain text")
+            print("   • Ensure your system has disk encryption enabled")
+            print("   • You can remove the key anytime with: openrouter-control reset")
+            print()
             if not show_info and not show_audit:
-                print("Run the tool again to see API key usage.")
+                print("🚀 Setup complete! Run the tool again to see API key usage.")
+            print("=" * 50)
         else:
             # Use stored provisioning key
             api_key = config['provisioning_key']
             
             # Validate stored key is still valid
             if not self.validate_api_key(api_key):
-                print("Error: Stored API key is no longer valid.")
-                print("Please delete the config file and run again to enter a new key.")
-                print(f"Config file location: {self.config_file}")
+                print("❌ STORED API KEY NO LONGER VALID")
+                print("=" * 50)
+                print("The stored provisioning key is no longer valid or accessible.")
+                print()
+                print("🛠️  RESOLUTION OPTIONS:")
+                print("   1. Delete config and re-enter key:")
+                print(f"      rm '{self.config_file}'")
+                print(f"   2. Use reset command:")
+                print(f"      {Path(sys.argv[0]).name} reset")
+                print("   3. Check if your key was revoked in OpenRouter dashboard")
+                print()
+                print(f"📁 Config file location: {self.config_file}")
+                print("=" * 50)
                 sys.exit(1)
         
         # Handle create operation
@@ -1231,9 +1279,21 @@ Examples:
     if args.command == 'reset':
         if app.config_file.exists():
             app.config_file.unlink()
-            print(f"Configuration reset. Deleted: {app.config_file}")
+            print("🗑️  CONFIGURATION RESET COMPLETE")
+            print("=" * 40)
+            print("✅ Provisioning key has been removed from local storage")
+            print(f"✅ Deleted: {app.config_file}")
+            print()
+            print("🔒 SECURITY NOTE:")
+            print("   • Your API key has been removed from this machine")
+            print("   • The key is still active in your OpenRouter account")
+            print("   • Consider revoking it in OpenRouter dashboard if compromised")
+            print()
+            print("🚀 Next time you run this tool, you'll be prompted to enter your key again")
+            print("=" * 40)
         else:
-            print("No configuration file found to reset.")
+            print("ℹ️  No configuration file found to reset.")
+            print(f"📁 Expected location: {app.config_file}")
         return
     
     # Set up arguments for the main run method
