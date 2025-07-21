@@ -70,6 +70,7 @@ python openrouter-control config-path       # Show config file location
 
 Shows all API keys in a compact table with columns:
 
+- **Hash**: API key hash identifier (first 8 characters)
 - **Name**: API key name (sorted alphabetically)
 - **Usage**: Current usage in dollars
 - **Limit**: Usage limit in dollars (or "No limit")
@@ -186,8 +187,9 @@ To reset your configuration (e.g., to use a different API key), use the `reset` 
 ## Features
 
 - **Multiple Display Modes**: Compact table, detailed information, or filtered remaining balance views
-- **Smart Table Formatting**: Automatically adjusts column widths based on content and terminal size
+- **Smart Table Formatting**: Automatically adjusts column widths based on content and terminal size with intelligent truncation (name column first, then hash column to 8 characters minimum)
 - **Usage Monitoring**: Track current usage, limits, remaining dollars, and remaining percentages
+- **Hash Display**: Shows API key hash identifiers (first 8 characters) as the leftmost column in all table views for easy identification
 - **Threshold Filtering**: Filter keys by dollar amount and/or percentage remaining using `remaining` command with OR logic for multiple thresholds
 - **API Key Management**: Reload keys with minimum remaining amounts or set maximum limits
 - **Flexible Sorting**: Alphabetical by name (usage mode) or by remaining amount (remaining mode)

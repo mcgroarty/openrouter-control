@@ -9,9 +9,10 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 ## Features
 
 - **Multiple Display Modes**: Choose between compact usage tables, detailed information, or filtered remaining balance views
-- **Smart Table Formatting**: Automatically adjusts column widths based on content and terminal size
+- **Smart Table Formatting**: Automatically adjusts column widths based on content and terminal size with intelligent truncation (name column first, then hash column to 8 characters minimum)
 - **Usage Monitoring**: View current usage, limits, remaining dollars, and remaining percentages for all API keys
-- **Filtering by Remaining Balance**: Filter keys by dollar amount or percentage remaining
+- **Hash Display**: Shows API key hash identifiers (first 8 characters) as the leftmost column for easy identification and management
+- **Filtering by Remaining Balance**: Filter keys by dollar amount and/or percentage remaining
 - **Sorting Options**: Sort by name (alphabetical) or remaining amounts (descending)
 - **API Key Management**: Securely store and validate OpenRouter provisioning keys
 - **Account Information**: Display account details including usage, limits, and tier status
@@ -24,7 +25,8 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 ### Default Usage Table (usage command or no arguments)
 
 - Shows all API keys in a compact table format
-- Columns: Name | Usage | Limit | Remaining $ | Remaining %
+- Columns: Hash | Name | Usage | Limit | Remaining $ | Remaining %
+- Hash column shows first 8 characters of API key hash identifier
 - Sorted alphabetically by name (case-insensitive)
 - Includes both limited and unlimited keys
 - Terminal width-aware formatting

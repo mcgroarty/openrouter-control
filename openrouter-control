@@ -246,6 +246,7 @@ class OpenRouterControl:
         max_limit_length = 0
         max_remaining_length = 0
         max_percent_length = 0
+        max_hash_length = 0
         
         formatted_data = []
         
@@ -253,6 +254,11 @@ class OpenRouterControl:
             name = key_info.get('name', 'Unnamed')
             usage = key_info.get('usage', 0.0)
             limit = key_info.get('limit')
+            hash_value = key_info.get('hash', 'N/A')
+            
+            # Truncate hash to first 8 characters
+            if hash_value != 'N/A' and len(hash_value) > 8:
+                hash_value = hash_value[:8]
             
             # Format the data
             usage_str = f"${usage:.4f}"
@@ -277,7 +283,8 @@ class OpenRouterControl:
                 'usage_str': usage_str,
                 'limit_str': limit_str,
                 'remaining_str': remaining_str,
-                'percent_str': percent_str
+                'percent_str': percent_str,
+                'hash': hash_value
             })
             
             # Track maximum lengths
@@ -286,6 +293,7 @@ class OpenRouterControl:
             max_limit_length = max(max_limit_length, len(limit_str))
             max_remaining_length = max(max_remaining_length, len(remaining_str))
             max_percent_length = max(max_percent_length, len(percent_str))
+            max_hash_length = max(max_hash_length, len(hash_value))
         
         # Calculate column widths based on content and headers
         name_width = max(max_name_length, len("Name"))
@@ -293,30 +301,42 @@ class OpenRouterControl:
         limit_width = max(max_limit_length, len("Limit"))
         remaining_width = max(max_remaining_length, len("Remaining $"))
         percent_width = max(max_percent_length, len("Remaining %"))
+        hash_width = max(max_hash_length, len("Hash"))
         
         # Calculate total width needed
-        separator_width = 4 * 3  # " | " between columns
-        total_needed_width = name_width + usage_width + limit_width + remaining_width + percent_width + separator_width
+        separator_width = 5 * 3  # " | " between columns
+        total_needed_width = name_width + usage_width + limit_width + remaining_width + percent_width + hash_width + separator_width
         
-        # If the table would be too wide, truncate the name column
+        # If the table would be too wide, truncate the name column first, then hash column
         if total_needed_width > terminal_width:
             excess = total_needed_width - terminal_width
-            name_width = max(10, name_width - excess)  # Minimum 10 chars for name
+            name_reduction = min(excess, max(0, name_width - 10))  # Minimum 10 chars for name
+            name_width -= name_reduction
+            excess -= name_reduction
+            
+            if excess > 0:
+                hash_reduction = min(excess, max(0, hash_width - 8))  # Minimum 8 chars for hash
+                hash_width -= hash_reduction
         
         # Print header
-        header = f"{'Name':<{name_width}} | {'Usage':<{usage_width}} | {'Limit':<{limit_width}} | {'Remaining $':<{remaining_width}} | {'Remaining %':<{percent_width}}"
+        header = f"{'Hash':<{hash_width}} | {'Name':<{name_width}} | {'Usage':<{usage_width}} | {'Limit':<{limit_width}} | {'Remaining $':<{remaining_width}} | {'Remaining %':<{percent_width}}"
         print(header)
         print("-" * len(header))
         
         # Print each API key row
         for data in formatted_data:
             name = data['name']
+            hash_value = data['hash']
             
             # Truncate name if necessary
             if len(name) > name_width:
                 name = name[:name_width-3] + "..."
             
-            row = f"{name:<{name_width}} | {data['usage_str']:<{usage_width}} | {data['limit_str']:<{limit_width}} | {data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}}"
+            # Truncate hash if necessary
+            if len(hash_value) > hash_width:
+                hash_value = hash_value[:hash_width-3] + "..."
+            
+            row = f"{hash_value:<{hash_width}} | {name:<{name_width}} | {data['usage_str']:<{usage_width}} | {data['limit_str']:<{limit_width}} | {data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}}"
             print(row)
     
     def display_adjustment_table(self, adjustments: list):
@@ -336,6 +356,7 @@ class OpenRouterControl:
         max_remaining_length = 0
         max_percent_length = 0
         max_adjustment_length = 0
+        max_hash_length = 0
         
         formatted_data = []
         
@@ -344,7 +365,12 @@ class OpenRouterControl:
             usage = adjustment['usage']
             old_limit = adjustment['old_limit']
             new_limit = adjustment['new_limit']
+            hash_value = adjustment.get('hash', 'N/A')
             adjustment_amount = new_limit - old_limit
+            
+            # Truncate hash to first 8 characters
+            if hash_value != 'N/A' and len(hash_value) > 8:
+                hash_value = hash_value[:8]
             
             # Format the data
             usage_str = f"${usage:.4f}"
@@ -372,7 +398,8 @@ class OpenRouterControl:
                 'new_limit_str': new_limit_str,
                 'remaining_str': remaining_str,
                 'percent_str': percent_str,
-                'adjustment_str': adjustment_str
+                'adjustment_str': adjustment_str,
+                'hash': hash_value
             })
             
             # Track maximum lengths
@@ -383,6 +410,7 @@ class OpenRouterControl:
             max_remaining_length = max(max_remaining_length, len(remaining_str))
             max_percent_length = max(max_percent_length, len(percent_str))
             max_adjustment_length = max(max_adjustment_length, len(adjustment_str))
+            max_hash_length = max(max_hash_length, len(hash_value))
         
         # Calculate column widths based on content and headers
         name_width = max(max_name_length, len("Name"))
@@ -392,19 +420,26 @@ class OpenRouterControl:
         remaining_width = max(max_remaining_length, len("Remaining $"))
         percent_width = max(max_percent_length, len("Remaining %"))
         adjustment_width = max(max_adjustment_length, len("Adjustment"))
+        hash_width = max(max_hash_length, len("Hash"))
         
         # Calculate total width needed
-        separator_width = 6 * 3  # " | " between columns
+        separator_width = 7 * 3  # " | " between columns
         total_needed_width = (name_width + usage_width + old_limit_width + new_limit_width + 
-                             remaining_width + percent_width + adjustment_width + separator_width)
+                             remaining_width + percent_width + adjustment_width + hash_width + separator_width)
         
-        # If the table would be too wide, truncate the name column
+        # If the table would be too wide, truncate the name column first, then hash column
         if total_needed_width > terminal_width:
             excess = total_needed_width - terminal_width
-            name_width = max(10, name_width - excess)  # Minimum 10 chars for name
+            name_reduction = min(excess, max(0, name_width - 10))  # Minimum 10 chars for name
+            name_width -= name_reduction
+            excess -= name_reduction
+            
+            if excess > 0:
+                hash_reduction = min(excess, max(0, hash_width - 8))  # Minimum 8 chars for hash
+                hash_width -= hash_reduction
         
         # Print header
-        header = (f"{'Name':<{name_width}} | {'Usage':<{usage_width}} | {'Old Limit':<{old_limit_width}} | "
+        header = (f"{'Hash':<{hash_width}} | {'Name':<{name_width}} | {'Usage':<{usage_width}} | {'Old Limit':<{old_limit_width}} | "
                  f"{'New Limit':<{new_limit_width}} | {'Remaining $':<{remaining_width}} | "
                  f"{'Remaining %':<{percent_width}} | {'Adjustment':<{adjustment_width}}")
         print(header)
@@ -413,12 +448,17 @@ class OpenRouterControl:
         # Print each API key row
         for data in formatted_data:
             name = data['name']
+            hash_value = data['hash']
             
             # Truncate name if necessary
             if len(name) > name_width:
                 name = name[:name_width-3] + "..."
             
-            row = (f"{name:<{name_width}} | {data['usage_str']:<{usage_width}} | "
+            # Truncate hash if necessary
+            if len(hash_value) > hash_width:
+                hash_value = hash_value[:hash_width-3] + "..."
+            
+            row = (f"{hash_value:<{hash_width}} | {name:<{name_width}} | {data['usage_str']:<{usage_width}} | "
                   f"{data['old_limit_str']:<{old_limit_width}} | {data['new_limit_str']:<{new_limit_width}} | "
                   f"{data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}} | "
                   f"{data['adjustment_str']:<{adjustment_width}}")
@@ -490,6 +530,7 @@ class OpenRouterControl:
         max_limit_length = 0
         max_remaining_length = 0
         max_percent_length = 0
+        max_hash_length = 0
         
         formatted_data = []
         
@@ -501,6 +542,11 @@ class OpenRouterControl:
             name = key_info.get('name', 'Unnamed')
             usage = key_info.get('usage', 0.0)
             limit = key_info.get('limit', 0.0)
+            hash_value = key_info.get('hash', 'N/A')
+            
+            # Truncate hash to first 8 characters
+            if hash_value != 'N/A' and len(hash_value) > 8:
+                hash_value = hash_value[:8]
             
             # Format the data
             usage_str = f"${usage:.4f}"
@@ -513,7 +559,8 @@ class OpenRouterControl:
                 'usage_str': usage_str,
                 'limit_str': limit_str,
                 'remaining_str': remaining_str,
-                'percent_str': percent_str
+                'percent_str': percent_str,
+                'hash': hash_value
             })
             
             # Track maximum lengths
@@ -522,6 +569,7 @@ class OpenRouterControl:
             max_limit_length = max(max_limit_length, len(limit_str))
             max_remaining_length = max(max_remaining_length, len(remaining_str))
             max_percent_length = max(max_percent_length, len(percent_str))
+            max_hash_length = max(max_hash_length, len(hash_value))
         
         # Calculate column widths based on content and headers
         name_width = max(max_name_length, len("Name"))
@@ -529,30 +577,42 @@ class OpenRouterControl:
         limit_width = max(max_limit_length, len("Limit"))
         remaining_width = max(max_remaining_length, len("Remaining $"))
         percent_width = max(max_percent_length, len("Remaining %"))
+        hash_width = max(max_hash_length, len("Hash"))
         
         # Calculate total width needed
-        separator_width = 4 * 3  # " | " between columns
-        total_needed_width = name_width + usage_width + limit_width + remaining_width + percent_width + separator_width
+        separator_width = 5 * 3  # " | " between columns
+        total_needed_width = name_width + usage_width + limit_width + remaining_width + percent_width + hash_width + separator_width
         
-        # If the table would be too wide, truncate the name column
+        # If the table would be too wide, truncate the name column first, then hash column
         if total_needed_width > terminal_width:
             excess = total_needed_width - terminal_width
-            name_width = max(10, name_width - excess)  # Minimum 10 chars for name
+            name_reduction = min(excess, max(0, name_width - 10))  # Minimum 10 chars for name
+            name_width -= name_reduction
+            excess -= name_reduction
+            
+            if excess > 0:
+                hash_reduction = min(excess, max(0, hash_width - 8))  # Minimum 8 chars for hash
+                hash_width -= hash_reduction
         
         # Print header
-        header = f"{'Name':<{name_width}} | {'Usage':<{usage_width}} | {'Limit':<{limit_width}} | {'Remaining $':<{remaining_width}} | {'Remaining %':<{percent_width}}"
+        header = f"{'Hash':<{hash_width}} | {'Name':<{name_width}} | {'Usage':<{usage_width}} | {'Limit':<{limit_width}} | {'Remaining $':<{remaining_width}} | {'Remaining %':<{percent_width}}"
         print(header)
         print("-" * len(header))
         
         # Print each API key row
         for data in formatted_data:
             name = data['name']
+            hash_value = data['hash']
             
             # Truncate name if necessary
             if len(name) > name_width:
                 name = name[:name_width-3] + "..."
             
-            row = f"{name:<{name_width}} | {data['usage_str']:<{usage_width}} | {data['limit_str']:<{limit_width}} | {data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}}"
+            # Truncate hash if necessary
+            if len(hash_value) > hash_width:
+                hash_value = hash_value[:hash_width-3] + "..."
+            
+            row = f"{hash_value:<{hash_width}} | {name:<{name_width}} | {data['usage_str']:<{usage_width}} | {data['limit_str']:<{limit_width}} | {data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}}"
             print(row)
     
     def run(self, show_info=False, show_remaining=False, remaining_dollar_threshold=None, remaining_percent_threshold=None, 
@@ -651,7 +711,8 @@ class OpenRouterControl:
                                 'name': name,
                                 'usage': usage,
                                 'old_limit': old_limit,
-                                'new_limit': new_limit
+                                'new_limit': new_limit,
+                                'hash': key_info.get('hash', 'N/A')
                             })
                         else:
                             print(f"Updating '{name}' limit from ${old_limit:.4f} to ${new_limit:.4f}...")
@@ -660,7 +721,8 @@ class OpenRouterControl:
                                     'name': name,
                                     'usage': usage,
                                     'old_limit': old_limit,
-                                    'new_limit': new_limit
+                                    'new_limit': new_limit,
+                                    'hash': key_info.get('hash', 'N/A')
                                 })
                                 print(f"✓ Successfully updated '{name}'")
                             else:
