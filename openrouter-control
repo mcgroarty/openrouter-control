@@ -1,4 +1,6 @@
+#!/opt/local/bin/python3
 #!/usr/bin/env python3
+
 """
 OpenRouter Control - Command-line tool for managing OpenRouter API keys
 """
@@ -105,24 +107,65 @@ class OpenRouterControl:
         return api_key
     
     def display_account_info(self, account_info: Dict[str, Any]):
-        """Display basic account information"""
+        """Display comprehensive account information"""
         print("\n=== OpenRouter Account Information ===")
         
         # Display available fields from the account info
         if 'data' in account_info:
             data = account_info['data']
+            
+            # Basic account info
             if 'label' in data:
                 print(f"Account: {data['label']}")
+            
+            # Key type information
+            if 'is_provisioning_key' in data:
+                key_type = "Provisioning Key" if data['is_provisioning_key'] else "API Key"
+                print(f"Key Type: {key_type}")
+            
+            # Usage and limits
             if 'usage' in data:
                 print(f"Usage: ${data['usage']:.4f}")
+            
             if 'limit' in data:
                 limit = data['limit']
                 if limit is None:
-                    print("Limit: No limit")
+                    print("Spending Limit: No limit")
                 else:
-                    print(f"Limit: ${limit:.4f}")
+                    print(f"Spending Limit: ${limit:.4f}")
+                    # Calculate and show remaining if there's a limit
+                    if 'usage' in data:
+                        remaining = limit - data['usage']
+                        print(f"Remaining: ${remaining:.4f}")
+            
+            # Show limit_remaining if it's different from calculated value
+            if 'limit_remaining' in data and data['limit_remaining'] is not None:
+                print(f"Limit Remaining (API): ${data['limit_remaining']:.4f}")
+            
+            # Account tier
             if 'is_free_tier' in data:
                 print(f"Free Tier: {'Yes' if data['is_free_tier'] else 'No'}")
+            
+            # Rate limiting information
+            if 'rate_limit' in data and data['rate_limit']:
+                rate_limit = data['rate_limit']
+                if isinstance(rate_limit, dict):
+                    requests = rate_limit.get('requests', 'Unknown')
+                    interval = rate_limit.get('interval', 'Unknown')
+                    print(f"Rate Limit: {requests} requests per {interval}")
+                else:
+                    print(f"Rate Limit: {rate_limit}")
+            
+            # Show any other fields we might have missed
+            known_fields = {
+                'label', 'usage', 'limit', 'limit_remaining', 'is_free_tier', 
+                'is_provisioning_key', 'rate_limit'
+            }
+            for key, value in data.items():
+                if key not in known_fields and value is not None:
+                    display_key = key.replace('_', ' ').title()
+                    print(f"{display_key}: {value}")
+                    
         else:
             # Fallback for different response format
             for key, value in account_info.items():

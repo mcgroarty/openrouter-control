@@ -39,9 +39,22 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 
 ### Detailed Information View (--info)
 
-- Shows comprehensive account information
-- Lists API keys with full details including masked key values, rate limits, and tier information
-- Multi-line format with complete key metadata
+- Shows comprehensive account information including:
+  - Account name/label
+  - Key type (Provisioning Key vs API Key)
+  - Current usage and spending limits
+  - Remaining balance calculations
+  - Account tier status (Free Tier vs Paid)
+  - Rate limiting information
+  - Any additional account metadata from the API
+- Lists individual API keys with detailed information:
+  - API key name
+  - Masked key value (first 8 and last 4 characters for security)
+  - Current usage in dollars
+  - Usage limit (or "No limit" for unlimited keys)
+  - Free tier status
+  - Rate limits (if applicable)
+- Multi-line format with complete key metadata for comprehensive monitoring
 
 ## Configuration
 
@@ -72,6 +85,9 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 
 - `--usage`: Show API key usage in a compact table format (default behavior)
 - `--info`: Show detailed account information and API key details instead of compact usage table
+  - Displays comprehensive account information (usage, limits, tier status, rate limits)
+  - Shows individual API key details with masked key values for security
+  - Multi-line format with complete metadata for each key
 - `--remaining [THRESHOLD]`: Show keys sorted by remaining amount with optional threshold filtering
   - Without argument: Show all keys with limits, sorted by dollars remaining (descending)
   - With dollar amount: Show keys with less than specified amount remaining (e.g., `--remaining 10`)
@@ -83,12 +99,12 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 ### Examples
 
 ```bash
-openrouter-control                    # Show compact usage table (default)
+openrouter-control                   # Show compact usage table (default)
 openrouter-control --usage           # Show compact usage table (explicit)
 openrouter-control --info            # Show detailed account info and API key details
 openrouter-control --remaining       # Show all keys with limits, sorted by dollars remaining
 openrouter-control --remaining 10    # Show keys with less than $10 remaining
-openrouter-control --remaining 25%    # Show keys with less than 25% remaining
+openrouter-control --remaining 25%   # Show keys with less than 25% remaining
 openrouter-control --reset           # Reset stored configuration
 openrouter-control --config-path     # Show configuration file path
 ```

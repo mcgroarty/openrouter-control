@@ -32,6 +32,9 @@ chmod +x openrouter-control
 - `--help` - Show help message and available options
 - `--usage` - Show API key usage in a compact table format (default behavior)
 - `--info` - Show detailed account information and API key details
+  - Displays comprehensive account information (name, usage, limits, tier status, rate limits)
+  - Shows individual API key details with masked key values for security
+  - Multi-line format providing complete metadata for each key
 - `--remaining [THRESHOLD]` - Show keys sorted by remaining amount with optional threshold filtering
 - `--version` - Show version information
 - `--config-path` - Display the path to the configuration file
@@ -40,12 +43,12 @@ chmod +x openrouter-control
 ### Examples
 
 ```bash
-python openrouter-control                    # Show compact usage table (default)
+python openrouter-control                   # Show compact usage table (default)
 python openrouter-control --usage           # Show compact usage table (explicit)
 python openrouter-control --info            # Show detailed account info and API key details
 python openrouter-control --remaining       # Show all keys with limits, sorted by dollars remaining
 python openrouter-control --remaining 10    # Show keys with less than $10 remaining
-python openrouter-control --remaining 25%    # Show keys with less than 25% remaining
+python openrouter-control --remaining 25%   # Show keys with less than 25% remaining
 python openrouter-control --reset           # Reset stored API key
 python openrouter-control --config-path     # Show config file location
 ```
@@ -75,9 +78,26 @@ Shows only keys with usage limits, useful for monitoring keys approaching their 
 
 Shows comprehensive information including:
 
-- Complete account details (usage, limits, tier status)
-- Individual API key details with masked key values
-- Rate limits and additional metadata
+**Account Information:**
+
+- Account name/label
+- Key type (Provisioning Key vs API Key)
+- Current usage and spending limits
+- Remaining balance calculations
+- Account tier status (Free Tier vs Paid)
+- Rate limiting information
+- Additional account metadata from the OpenRouter API
+
+**Individual API Key Details:**
+
+- API key name
+- Masked key value (first 8 and last 4 characters for security)
+- Current usage in dollars
+- Usage limit (or "No limit" for unlimited keys)
+- Free tier status
+- Rate limits (if applicable)
+
+This mode provides the most comprehensive view for detailed account monitoring and API key management.
 
 ### First Run
 
