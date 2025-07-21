@@ -10,7 +10,7 @@
 
 ## Command Dispatch
 
-`main()` defines subcommands for usage, info, audit, create, delete and limit management. Arguments are parsed and passed to `OpenRouterControl.run()` which implements the application logic.
+`main()` defines subcommands for usage, info, audit, create, delete and limit management. Arguments are parsed and passed to `OpenRouterControl.run()` which implements the application logic. Commands that support CSV export (`usage`, `audit`, `set-min`, `set-max`, `set`) accept an optional `--csv FILENAME` argument to write results to a CSV file instead of or in addition to terminal output.
 
 ## API Operations
 
@@ -29,6 +29,16 @@ The tool formats output in tables that adapt to terminal width:
 - `display_remaining_table` sorts keys by remaining budget and supports threshold filters.
 - `display_adjustment_table` summarises changes made by the set commands.
 - `display_api_keys` prints detailed per‑key information for the `info` command.
+
+### CSV Export
+
+Several commands support CSV export via `--csv FILENAME`:
+
+- `write_usage_table_csv` exports usage data with Hash, Name, Usage, Limit, Remaining $, Remaining % columns.
+- `write_remaining_table_csv` exports audit results with the same format as usage but filtered and sorted by remaining amounts.
+- `write_adjustment_table_csv` exports set command results with Hash, Name, Usage, Old Limit, New Limit, Remaining $, Remaining %, Adjustment columns.
+
+All CSV functions use Python's `csv.writer` with proper escaping for special characters in key names and consistent formatting for dollar amounts and percentages.
 
 ## Limit Adjustment
 

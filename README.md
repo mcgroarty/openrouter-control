@@ -33,30 +33,48 @@ OpenRouter Control is a Python CLI for creating and managing OpenRouter API keys
 
 ## Command Overview
 
-| Command | Description |
-|---------|-------------|
-| `usage` | Show a table of API keys with usage and remaining budget (default) |
-| `info` | Display detailed account and key information |
-| `audit [AMOUNT] [PERCENT]` | List keys with limits sorted by remaining amount. Optional dollar and/or percent thresholds act as OR filters. |
-| `create NAME AMOUNT` | Create a new API key with the given name and budget |
-| `delete HASH` | Delete an API key by 8 character hash prefix |
-| `set-min AMOUNT` | Increase limits so remaining budget is at least AMOUNT |
-| `set-max AMOUNT` | Reduce limits to keep remaining budget under AMOUNT |
-| `set AMOUNT` | Set remaining budget exactly to AMOUNT |
-| `config-path` | Print the path of the configuration file |
-| `reset` | Remove the stored provisioning key |
-| `--version` | Show tool version |
+| Command | Description | CSV Export |
+|---------|-------------|------------|
+| `usage` | Show a table of API keys with usage and remaining budget (default) | ✓ |
+| `info` | Display detailed account and key information | |
+| `audit [AMOUNT] [PERCENT]` | List keys with limits sorted by remaining amount. Optional dollar and/or percent thresholds act as OR filters. | ✓ |
+| `create NAME AMOUNT` | Create a new API key with the given name and budget | |
+| `delete HASH` | Delete an API key by 8 character hash prefix | |
+| `set-min AMOUNT` | Increase limits so remaining budget is at least AMOUNT | ✓ |
+| `set-max AMOUNT` | Reduce limits to keep remaining budget under AMOUNT | ✓ |
+| `set AMOUNT` | Set remaining budget exactly to AMOUNT | ✓ |
+| `config-path` | Print the path of the configuration file | |
+| `reset` | Remove the stored provisioning key | |
+| `--version` | Show tool version | |
 
 All `set-*` and `set` commands accept `--hash HASH` to target a single key, `--all` to operate on all keys and `--dry-run` to preview changes.
+
+## CSV Export
+
+The `usage`, `audit`, `set-min`, `set-max`, and `set` commands support CSV export via the `--csv FILENAME` option. This outputs results in standard CSV format with proper escaping for complex key names and dollar amounts. CSV files include appropriate headers and can be imported into spreadsheet applications or processed by other tools.
+
+**CSV Formats:**
+
+- `usage` and `audit`: Hash, Name, Usage, Limit, Remaining $, Remaining %
+- `set-min`, `set-max`, `set`: Hash, Name, Usage, Old Limit, New Limit, Remaining $, Remaining %, Adjustment
 
 ## Examples
 
 ```bash
+# Basic commands
 ./openrouter-control info
 ./openrouter-control audit 10 25%
 ./openrouter-control create "My Project" 50
 ./openrouter-control set-min 5 --hash abc12345
 ./openrouter-control delete abc12345
+
+# CSV export examples
+./openrouter-control usage --csv usage.csv
+./openrouter-control audit 10 --csv low_budget_keys.csv
+./openrouter-control audit 25% --csv low_percentage_keys.csv
+./openrouter-control set-min 5 --all --dry-run --csv proposed_min_adjustments.csv
+./openrouter-control set-max 50 --hash abc12345 --csv max_adjustment.csv
+./openrouter-control set 25 --all --dry-run --csv set_all_to_25.csv
 ```
 
 ## Configuration File
