@@ -1,6 +1,6 @@
 # OpenRouter Control
 
-A cross-platform command-line tool to manage OpenRouter API keys and view account information.
+A cross-platform command-line tool to manage OpenRouter API keys with comprehensive usage monitoring and multiple display modes.
 
 ## Installation
 
@@ -30,6 +30,9 @@ chmod +x openrouter-control
 ### Command-line Options
 
 - `--help` - Show help message and available options
+- `--usage` - Show API key usage in a compact table format (default behavior)
+- `--info` - Show detailed account information and API key details
+- `--remaining [THRESHOLD]` - Show keys sorted by remaining amount with optional threshold filtering
 - `--version` - Show version information
 - `--config-path` - Display the path to the configuration file
 - `--reset` - Reset configuration by deleting the stored API key
@@ -37,10 +40,44 @@ chmod +x openrouter-control
 ### Examples
 
 ```bash
-python openrouter-control --help          # Show help
-python openrouter-control --config-path   # Show config file location
-python openrouter-control --reset         # Reset stored API key
+python openrouter-control                    # Show compact usage table (default)
+python openrouter-control --usage           # Show compact usage table (explicit)
+python openrouter-control --info            # Show detailed account info and API key details
+python openrouter-control --remaining       # Show all keys with limits, sorted by dollars remaining
+python openrouter-control --remaining 10    # Show keys with less than $10 remaining
+python openrouter-control --remaining 25%    # Show keys with less than 25% remaining
+python openrouter-control --reset           # Reset stored API key
+python openrouter-control --config-path     # Show config file location
 ```
+
+### Display Modes
+
+#### Default Usage Table (default, --usage)
+
+Shows all API keys in a compact table with columns:
+
+- **Name**: API key name (sorted alphabetically)
+- **Usage**: Current usage in dollars
+- **Limit**: Usage limit in dollars (or "No limit")
+- **Remaining $**: Remaining dollars available
+- **Remaining %**: Remaining percentage of limit
+
+#### Remaining Balance View (--remaining)
+
+Shows only keys with usage limits, useful for monitoring keys approaching their limits:
+
+- Same table format as usage view
+- Filters out unlimited keys
+- Sorted by remaining amount (descending)
+- Optional threshold filtering with dollar amounts or percentages
+
+#### Detailed Information View (--info)
+
+Shows comprehensive information including:
+
+- Complete account details (usage, limits, tier status)
+- Individual API key details with masked key values
+- Rate limits and additional metadata
 
 ### First Run
 
@@ -50,15 +87,15 @@ On the first run, the tool will:
 2. Validate the key by connecting to OpenRouter
 3. Display your account information to confirm access
 4. Store the key securely in your user configuration directory
-5. Exit (run again to see API key details)
+5. Exit (run again to see API key usage)
 
 ### Subsequent Runs
 
-After the initial setup, the tool will:
+After the initial setup, the tool will display information based on the selected mode:
 
-1. Load your stored provisioning key
-2. Display your OpenRouter account information
-3. List details for all your API keys
+- **Default/Usage mode**: Shows a compact table with all API keys, their usage, limits, and remaining amounts
+- **Remaining mode**: Shows only keys with limits, optionally filtered by threshold amounts
+- **Info mode**: Shows detailed account information and comprehensive API key details
 
 ## Configuration
 
@@ -75,7 +112,9 @@ To reset your configuration (e.g., to use a different API key), use the `--reset
 ## Security
 
 - API keys are stored locally on your machine only
-- When displaying API keys, only the first 8 and last 4 characters are shown for security
+- Provisioning key input is hidden using secure password entry
+- In detailed view (--info), only the first 8 and last 4 characters of API keys are shown for security
+- Compact table views (default and --remaining) don't display any API key values for enhanced security
 - The configuration file should be kept secure and not shared
 
 ## Requirements
@@ -86,8 +125,13 @@ To reset your configuration (e.g., to use a different API key), use the `--reset
 
 ## Features
 
-- Cross-platform configuration storage
-- Secure API key validation
-- Account information display
-- Comprehensive API key listing
-- Error handling and user-friendly messages
+- **Multiple Display Modes**: Compact table, detailed information, or filtered remaining balance views
+- **Smart Table Formatting**: Automatically adjusts column widths based on content and terminal size
+- **Usage Monitoring**: Track current usage, limits, remaining dollars, and remaining percentages
+- **Threshold Filtering**: Filter keys by dollar amount or percentage remaining using `--remaining`
+- **Flexible Sorting**: Alphabetical by name (usage mode) or by remaining amount (remaining mode)
+- **Cross-platform Configuration Storage**: Works on Windows, macOS, and Linux
+- **Secure API Key Validation**: Validates keys before storage
+- **Comprehensive Account Information**: View account details, usage limits, and tier status
+- **Terminal Width Awareness**: Tables automatically adapt to terminal width
+- **Error Handling**: User-friendly error messages and graceful failure handling

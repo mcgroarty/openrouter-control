@@ -443,7 +443,7 @@ def main():
         description='OpenRouter Control - Command-line tool for managing OpenRouter API keys',
         epilog='''
 Examples:
-  %(prog)s                    # Show compact usage table for all API keys (default)
+  %(prog)s                   # Show compact usage table for all API keys (default)
   %(prog)s --usage           # Show compact usage table for all API keys (same as default)
   %(prog)s --info            # Show detailed account info and API key details
   %(prog)s --remaining       # Show all keys with limits, sorted by dollars remaining (descending)
