@@ -1,19 +1,47 @@
 # OpenRouter Control
 
-A cross-platform command-line tool for managing OpenRouter API keys.
+A cross-platform command-line tool for managing OpenRouter API keys with comprehensive usage monitoring.
 
 ## Overview
 
-OpenRouter Control is a Python-based CLI tool that helps users manage their OpenRouter API keys and view account information. The tool provides a simple interface for setting up, validating, and viewing OpenRouter account details and API key information.
+OpenRouter Control is a Python-based CLI tool that helps users manage their OpenRouter API keys and view account information. The tool provides multiple views for monitoring API key usage, limits, and remaining balances with both tabular and detailed display options.
 
 ## Features
 
+- **Multiple Display Modes**: Choose between compact usage tables, detailed information, or filtered remaining balance views
+- **Smart Table Formatting**: Automatically adjusts column widths based on content and terminal size
+- **Usage Monitoring**: View current usage, limits, remaining dollars, and remaining percentages for all API keys
+- **Filtering by Remaining Balance**: Filter keys by dollar amount or percentage remaining
+- **Sorting Options**: Sort by name (alphabetical) or remaining amounts (descending)
 - **API Key Management**: Securely store and validate OpenRouter provisioning keys
 - **Account Information**: Display account details including usage, limits, and tier status
-- **API Key Listing**: Show all API keys associated with the account with masked key values for security
 - **Configuration Management**: Store configuration in a platform-appropriate location using platformdirs
 - **Key Validation**: Verify API keys are valid before storing them
 - **Reset Functionality**: Reset stored configuration when needed
+
+## Display Modes
+
+### Default Usage Table (--usage or no arguments)
+
+- Shows all API keys in a compact table format
+- Columns: Name | Usage | Limit | Remaining $ | Remaining %
+- Sorted alphabetically by name (case-insensitive)
+- Includes both limited and unlimited keys
+- Terminal width-aware formatting
+
+### Remaining Balance View (--remaining)
+
+- Shows only keys with usage limits
+- Filters and sorts by remaining amounts
+- Optional threshold filtering (dollar amounts or percentages)
+- Sorted by remaining amount (descending)
+- Same table format as usage view
+
+### Detailed Information View (--info)
+
+- Shows comprehensive account information
+- Lists API keys with full details including masked key values, rate limits, and tier information
+- Multi-line format with complete key metadata
 
 ## Configuration
 
@@ -35,23 +63,35 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 
 1. Loads the stored provisioning key from configuration
 2. Validates that the stored key is still valid
-3. Displays account information including:
-   - Account label/name
-   - Current usage amount
-   - Account limits (if any)
-   - Free tier status
-4. Lists all API keys with details:
-   - Key name
-   - Masked key value (showing only first 8 and last 4 characters)
-   - Usage statistics
-   - Rate limits
-   - Individual key limits
+3. Displays information according to selected mode:
+   - **Default/Usage**: Compact table with usage and remaining amounts
+   - **Remaining**: Filtered table showing keys approaching limits
+   - **Info**: Detailed account and key information
 
 ## Command Line Options
 
+- `--usage`: Show API key usage in a compact table format (default behavior)
+- `--info`: Show detailed account information and API key details instead of compact usage table
+- `--remaining [THRESHOLD]`: Show keys sorted by remaining amount with optional threshold filtering
+  - Without argument: Show all keys with limits, sorted by dollars remaining (descending)
+  - With dollar amount: Show keys with less than specified amount remaining (e.g., `--remaining 10`)
+  - With percentage: Show keys with less than specified percentage remaining (e.g., `--remaining 25%`)
 - `--reset`: Reset configuration by deleting the stored API key
 - `--config-path`: Show the path to the configuration file and exit
 - `--version`: Display version information
+
+### Examples
+
+```bash
+openrouter-control                    # Show compact usage table (default)
+openrouter-control --usage           # Show compact usage table (explicit)
+openrouter-control --info            # Show detailed account info and API key details
+openrouter-control --remaining       # Show all keys with limits, sorted by dollars remaining
+openrouter-control --remaining 10    # Show keys with less than $10 remaining
+openrouter-control --remaining 25%    # Show keys with less than 25% remaining
+openrouter-control --reset           # Reset stored configuration
+openrouter-control --config-path     # Show configuration file path
+```
 
 ## Error Handling
 
@@ -63,5 +103,6 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 ## Security Features
 
 - Uses `getpass` for secure password input (doesn't echo to terminal)
-- Masks API keys in output (shows only partial key for identification)
+- Masks API keys in detailed output (shows only partial key for identification)
 - Stores configuration in user-specific directories with appropriate permissions
+- No API key values displayed in compact table modes for enhanced security

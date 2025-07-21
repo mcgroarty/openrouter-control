@@ -12,6 +12,7 @@ import getpass
 from typing import Dict, Any, Optional
 import platformdirs
 import argparse
+import shutil
 
 
 class OpenRouterControl:
@@ -158,7 +159,221 @@ class OpenRouterControl:
             if 'rate_limit' in key_info:
                 print(f"  Rate Limit: {key_info['rate_limit']}")
     
-    def run(self):
+    def display_usage_table(self, api_keys: list):
+        """Display API keys usage in a compact table format"""
+        if not api_keys:
+            print("No API keys found.")
+            return
+        
+        # Sort API keys by name (case-insensitive)
+        sorted_api_keys = sorted(api_keys, key=lambda k: k.get('name', 'Unnamed').lower())
+        
+        # Get terminal width as a maximum constraint
+        terminal_width = shutil.get_terminal_size().columns
+        
+        # First pass: determine the actual content widths needed
+        max_name_length = 0
+        max_usage_length = 0
+        max_limit_length = 0
+        max_remaining_length = 0
+        max_percent_length = 0
+        
+        formatted_data = []
+        
+        for key_info in sorted_api_keys:
+            name = key_info.get('name', 'Unnamed')
+            usage = key_info.get('usage', 0.0)
+            limit = key_info.get('limit')
+            
+            # Format the data
+            usage_str = f"${usage:.4f}"
+            
+            if limit is None:
+                limit_str = "No limit"
+                remaining_str = "N/A"
+                percent_str = "N/A"
+            else:
+                limit_str = f"${limit:.4f}"
+                remaining_dollars = max(0, limit - usage)
+                remaining_str = f"${remaining_dollars:.4f}"
+                if limit > 0:
+                    remaining_percent = ((limit - usage) / limit) * 100
+                    remaining_percent = max(0, remaining_percent)
+                    percent_str = f"{remaining_percent:.2f}%"
+                else:
+                    percent_str = "0.00%"
+            
+            formatted_data.append({
+                'name': name,
+                'usage_str': usage_str,
+                'limit_str': limit_str,
+                'remaining_str': remaining_str,
+                'percent_str': percent_str
+            })
+            
+            # Track maximum lengths
+            max_name_length = max(max_name_length, len(name))
+            max_usage_length = max(max_usage_length, len(usage_str))
+            max_limit_length = max(max_limit_length, len(limit_str))
+            max_remaining_length = max(max_remaining_length, len(remaining_str))
+            max_percent_length = max(max_percent_length, len(percent_str))
+        
+        # Calculate column widths based on content and headers
+        name_width = max(max_name_length, len("Name"))
+        usage_width = max(max_usage_length, len("Usage"))
+        limit_width = max(max_limit_length, len("Limit"))
+        remaining_width = max(max_remaining_length, len("Remaining $"))
+        percent_width = max(max_percent_length, len("Remaining %"))
+        
+        # Calculate total width needed
+        separator_width = 4 * 3  # " | " between columns
+        total_needed_width = name_width + usage_width + limit_width + remaining_width + percent_width + separator_width
+        
+        # If the table would be too wide, truncate the name column
+        if total_needed_width > terminal_width:
+            excess = total_needed_width - terminal_width
+            name_width = max(10, name_width - excess)  # Minimum 10 chars for name
+        
+        # Print header
+        header = f"{'Name':<{name_width}} | {'Usage':<{usage_width}} | {'Limit':<{limit_width}} | {'Remaining $':<{remaining_width}} | {'Remaining %':<{percent_width}}"
+        print(header)
+        print("-" * len(header))
+        
+        # Print each API key row
+        for data in formatted_data:
+            name = data['name']
+            
+            # Truncate name if necessary
+            if len(name) > name_width:
+                name = name[:name_width-3] + "..."
+            
+            row = f"{name:<{name_width}} | {data['usage_str']:<{usage_width}} | {data['limit_str']:<{limit_width}} | {data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}}"
+            print(row)
+    
+    def display_remaining_table(self, api_keys: list, threshold=None, use_percentage=False):
+        """Display API keys filtered and sorted by remaining amount"""
+        if not api_keys:
+            print("No API keys found.")
+            return
+        
+        # First, filter keys that have limits and calculate remaining amounts
+        filtered_keys = []
+        for key_info in api_keys:
+            limit = key_info.get('limit')
+            usage = key_info.get('usage', 0.0)
+            
+            # Skip keys without limits
+            if limit is None:
+                continue
+            
+            # Calculate remaining amount
+            remaining_dollars = max(0, limit - usage)
+            remaining_percent = (remaining_dollars / limit * 100) if limit > 0 else 0
+            
+            # Apply threshold filter if specified
+            if threshold is not None:
+                if use_percentage:
+                    if remaining_percent >= threshold:
+                        continue  # Skip if remaining percentage is above threshold
+                else:
+                    if remaining_dollars >= threshold:
+                        continue  # Skip if remaining dollars is above threshold
+            
+            filtered_keys.append({
+                'key_info': key_info,
+                'remaining_dollars': remaining_dollars,
+                'remaining_percent': remaining_percent
+            })
+        
+        if not filtered_keys:
+            if threshold is not None:
+                threshold_str = f"{threshold}%" if use_percentage else f"${threshold:.4f}"
+                print(f"No API keys found with less than {threshold_str} remaining.")
+            else:
+                print("No API keys found with usage limits.")
+            return
+        
+        # Sort by the appropriate metric (descending)
+        if use_percentage:
+            sorted_keys = sorted(filtered_keys, key=lambda k: k['remaining_percent'], reverse=True)
+        else:
+            sorted_keys = sorted(filtered_keys, key=lambda k: k['remaining_dollars'], reverse=True)
+        
+        # Get terminal width as a maximum constraint
+        terminal_width = shutil.get_terminal_size().columns
+        
+        # Prepare formatted data
+        max_name_length = 0
+        max_usage_length = 0
+        max_limit_length = 0
+        max_remaining_length = 0
+        max_percent_length = 0
+        
+        formatted_data = []
+        
+        for item in sorted_keys:
+            key_info = item['key_info']
+            remaining_dollars = item['remaining_dollars']
+            remaining_percent = item['remaining_percent']
+            
+            name = key_info.get('name', 'Unnamed')
+            usage = key_info.get('usage', 0.0)
+            limit = key_info.get('limit', 0.0)
+            
+            # Format the data
+            usage_str = f"${usage:.4f}"
+            limit_str = f"${limit:.4f}"
+            remaining_str = f"${remaining_dollars:.4f}"
+            percent_str = f"{remaining_percent:.2f}%"
+            
+            formatted_data.append({
+                'name': name,
+                'usage_str': usage_str,
+                'limit_str': limit_str,
+                'remaining_str': remaining_str,
+                'percent_str': percent_str
+            })
+            
+            # Track maximum lengths
+            max_name_length = max(max_name_length, len(name))
+            max_usage_length = max(max_usage_length, len(usage_str))
+            max_limit_length = max(max_limit_length, len(limit_str))
+            max_remaining_length = max(max_remaining_length, len(remaining_str))
+            max_percent_length = max(max_percent_length, len(percent_str))
+        
+        # Calculate column widths based on content and headers
+        name_width = max(max_name_length, len("Name"))
+        usage_width = max(max_usage_length, len("Usage"))
+        limit_width = max(max_limit_length, len("Limit"))
+        remaining_width = max(max_remaining_length, len("Remaining $"))
+        percent_width = max(max_percent_length, len("Remaining %"))
+        
+        # Calculate total width needed
+        separator_width = 4 * 3  # " | " between columns
+        total_needed_width = name_width + usage_width + limit_width + remaining_width + percent_width + separator_width
+        
+        # If the table would be too wide, truncate the name column
+        if total_needed_width > terminal_width:
+            excess = total_needed_width - terminal_width
+            name_width = max(10, name_width - excess)  # Minimum 10 chars for name
+        
+        # Print header
+        header = f"{'Name':<{name_width}} | {'Usage':<{usage_width}} | {'Limit':<{limit_width}} | {'Remaining $':<{remaining_width}} | {'Remaining %':<{percent_width}}"
+        print(header)
+        print("-" * len(header))
+        
+        # Print each API key row
+        for data in formatted_data:
+            name = data['name']
+            
+            # Truncate name if necessary
+            if len(name) > name_width:
+                name = name[:name_width-3] + "..."
+            
+            row = f"{name:<{name_width}} | {data['usage_str']:<{usage_width}} | {data['limit_str']:<{limit_width}} | {data['remaining_str']:<{remaining_width}} | {data['percent_str']:<{percent_width}}"
+            print(row)
+    
+    def run(self, show_info=False, show_remaining=False, remaining_threshold=None, remaining_use_percentage=False):
         """Main application logic"""
         config = self.load_config()
         
@@ -177,39 +392,47 @@ class OpenRouterControl:
             account_info = self.get_account_info(api_key)
             if account_info:
                 print("API key validated successfully!")
-                self.display_account_info(account_info)
+                if show_info:
+                    self.display_account_info(account_info)
             else:
                 print("Error: Unable to retrieve account information.")
                 sys.exit(1)
             
-            # Store the key and exit
+            # Store the key
             config['provisioning_key'] = api_key
             self.save_config(config)
             print(f"\nAPI key saved to: {self.config_file}")
-            print("Run the tool again to list API keys.")
-            return
-        
-        # Use stored provisioning key
-        api_key = config['provisioning_key']
-        
-        # Validate stored key is still valid
-        if not self.validate_api_key(api_key):
-            print("Error: Stored API key is no longer valid.")
-            print("Please delete the config file and run again to enter a new key.")
-            print(f"Config file location: {self.config_file}")
-            sys.exit(1)
-        
-        # Display account information
-        account_info = self.get_account_info(api_key)
-        if account_info:
-            self.display_account_info(account_info)
+            if not show_info and not show_remaining:
+                print("Run the tool again to see API key usage.")
         else:
-            print("Warning: Unable to retrieve account information.")
+            # Use stored provisioning key
+            api_key = config['provisioning_key']
+            
+            # Validate stored key is still valid
+            if not self.validate_api_key(api_key):
+                print("Error: Stored API key is no longer valid.")
+                print("Please delete the config file and run again to enter a new key.")
+                print(f"Config file location: {self.config_file}")
+                sys.exit(1)
         
         # List API keys
         api_keys = self.list_api_keys(api_key)
         if api_keys is not None:
-            self.display_api_keys(api_keys)
+            if show_remaining:
+                # Show remaining table
+                self.display_remaining_table(api_keys, remaining_threshold, remaining_use_percentage)
+            elif show_info:
+                # Display account information
+                account_info = self.get_account_info(api_key)
+                if account_info:
+                    self.display_account_info(account_info)
+                else:
+                    print("Warning: Unable to retrieve account information.")
+                
+                self.display_api_keys(api_keys)
+            else:
+                # Default behavior: show usage table
+                self.display_usage_table(api_keys)
         else:
             print("Warning: Unable to retrieve API keys list.")
 
@@ -220,11 +443,35 @@ def main():
         description='OpenRouter Control - Command-line tool for managing OpenRouter API keys',
         epilog='''
 Examples:
-  %(prog)s                    # Run normally (setup key if needed, then show account info and API keys)
+  %(prog)s                   # Show compact usage table for all API keys (default)
+  %(prog)s --usage           # Show compact usage table for all API keys (same as default)
+  %(prog)s --info            # Show detailed account info and API key details
+  %(prog)s --remaining       # Show all keys with limits, sorted by dollars remaining (descending)
+  %(prog)s --remaining 10    # Show keys with less than $10 remaining
+  %(prog)s --remaining 25%%   # Show keys with less than 25%% remaining
   %(prog)s --reset           # Reset configuration (delete stored API key)
   %(prog)s --config-path     # Show configuration file path
         ''',
         formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    
+    parser.add_argument(
+        '--usage',
+        action='store_true',
+        help='Show API key usage in a compact table format (default behavior)'
+    )
+    
+    parser.add_argument(
+        '--info',
+        action='store_true',
+        help='Show detailed account information and API key details instead of compact usage table'
+    )
+    
+    parser.add_argument(
+        '--remaining',
+        nargs='?',
+        const='',
+        help='Show keys sorted by remaining amount. Optional argument: threshold (e.g., "10" for $10, "25%%" for 25%%)'
     )
     
     parser.add_argument(
@@ -262,9 +509,41 @@ Examples:
             print("No configuration file found to reset.")
         return
     
+    # Parse remaining argument if provided
+    remaining_threshold = None
+    remaining_use_percentage = False
+    show_remaining = args.remaining is not None
+    
+    if show_remaining:
+        if args.remaining == '':
+            # --remaining without argument: show all keys sorted by dollars remaining
+            remaining_threshold = None
+            remaining_use_percentage = False
+        else:
+            # Parse the threshold value
+            threshold_str = args.remaining.strip()
+            if threshold_str.endswith('%'):
+                # Percentage threshold
+                try:
+                    remaining_threshold = float(threshold_str[:-1])
+                    remaining_use_percentage = True
+                except ValueError:
+                    print(f"Error: Invalid percentage value '{threshold_str}'. Please use a number followed by %.")
+                    sys.exit(1)
+            else:
+                # Dollar threshold
+                try:
+                    remaining_threshold = float(threshold_str)
+                    remaining_use_percentage = False
+                except ValueError:
+                    print(f"Error: Invalid dollar value '{threshold_str}'. Please use a number.")
+                    sys.exit(1)
+    
     # Normal operation
+    # show_info is True only when --info is explicitly specified
+    # Default behavior (no args or --usage) shows usage table
     try:
-        app.run()
+        app.run(show_info=args.info, show_remaining=show_remaining, remaining_threshold=remaining_threshold, remaining_use_percentage=remaining_use_percentage)
     except KeyboardInterrupt:
         print("\nOperation cancelled by user.")
         sys.exit(0)
