@@ -616,7 +616,7 @@ class OpenRouterControl:
             print(row)
     
     def run(self, show_info=False, show_remaining=False, remaining_dollar_threshold=None, remaining_percent_threshold=None, 
-            set_min_amount=None, set_max_amount=None, dry_run=False):
+            set_min_amount=None, set_max_amount=None, set_min_hash=None, set_max_hash=None, set_min_all=False, set_max_all=False, dry_run=False):
         """Main application logic"""
         config = self.load_config()
         
@@ -665,6 +665,21 @@ class OpenRouterControl:
             if set_min_amount is not None or set_max_amount is not None:
                 adjustments = []
                 
+                # Determine target hash if specified
+                target_hash = set_min_hash if set_min_amount is not None else set_max_hash
+                apply_to_all = set_min_all if set_min_amount is not None else set_max_all
+                
+                # If a specific hash is requested, verify it exists
+                if target_hash:
+                    found_hash = False
+                    for key_info in api_keys:
+                        if key_info.get('hash', '').startswith(target_hash):
+                            found_hash = True
+                            break
+                    if not found_hash:
+                        print(f"Error: No API key found with hash starting with '{target_hash}'")
+                        sys.exit(1)
+                
                 if dry_run:
                     print("DRY RUN MODE - No actual changes will be made")
                     print("=" * 50)
@@ -672,6 +687,14 @@ class OpenRouterControl:
                 for key_info in api_keys:
                     if 'hash' not in key_info:
                         print(f"Warning: Skipping key '{key_info.get('name', 'Unnamed')}' - missing key hash")
+                        continue
+                    
+                    # Filter by hash if specified
+                    if target_hash and not key_info.get('hash', '').startswith(target_hash):
+                        continue
+                    
+                    # Skip if not applying to all and no specific hash
+                    if not apply_to_all and not target_hash:
                         continue
                     
                     name = key_info.get('name', 'Unnamed')
@@ -782,10 +805,12 @@ Examples:
   %(prog)s remaining 25%%     # Show keys with less than 25%% remaining
   %(prog)s remaining 10 25%%  # Show keys with less than $10 OR less than 25%% remaining
   %(prog)s remaining 5 50%%   # Show keys with less than $5 OR less than 50%% remaining
-  %(prog)s set-min 5         # Ensure all API keys have at least $5 remaining
-  %(prog)s set-max 50        # Reduce any API key remaining amounts above $50 to $50
-  %(prog)s set-min 5 --dry-run     # Show what set-min 5 would do without making changes
-  %(prog)s set-max 50 --dry-run    # Show what set-max 50 would do without making changes
+  %(prog)s set-min 5 --hash abc12345        # Ensure API key abc12345 has at least $5 remaining
+  %(prog)s set-max 50 --hash abc12345       # Reduce API key abc12345 remaining amount to $50 if over
+  %(prog)s set-min 5 --all                  # Ensure all API keys have at least $5 remaining
+  %(prog)s set-max 50 --all                 # Reduce any API key remaining amounts above $50 to $50
+  %(prog)s set-min 5 --hash abc12345 --dry-run     # Show what set-min would do without making changes
+  %(prog)s set-max 50 --hash abc12345 --dry-run    # Show what set-max would do without making changes
   %(prog)s reset             # Reset configuration (delete stored API key)
   %(prog)s config-path       # Show configuration file path
         ''',
@@ -813,11 +838,15 @@ Examples:
     # Set-min command
     set_min_parser = subparsers.add_parser('set-min', help='Set minimum API key remaining amounts to ensure they have at least the specified dollar amount remaining')
     set_min_parser.add_argument('amount', type=float, help='Dollar amount (e.g., "5" or "5.00")')
+    set_min_parser.add_argument('--hash', help='API key hash (first 8 characters) to operate on')
+    set_min_parser.add_argument('--all', action='store_true', help='Apply to all API keys (required if --hash is not specified)')
     set_min_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
     
     # Set-max command
     set_max_parser = subparsers.add_parser('set-max', help='Set maximum API key remaining amounts by reducing any remaining amounts above the specified dollar amount')
     set_max_parser.add_argument('amount', type=float, help='Dollar amount (e.g., "5" or "5.00")')
+    set_max_parser.add_argument('--hash', help='API key hash (first 8 characters) to operate on')
+    set_max_parser.add_argument('--all', action='store_true', help='Apply to all API keys (required if --hash is not specified)')
     set_max_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
     
     parser.add_argument(
@@ -848,6 +877,10 @@ Examples:
     show_remaining = args.command == 'remaining'
     set_min_amount = getattr(args, 'amount', None) if args.command == 'set-min' else None
     set_max_amount = getattr(args, 'amount', None) if args.command == 'set-max' else None
+    set_min_hash = getattr(args, 'hash', None) if args.command == 'set-min' else None
+    set_max_hash = getattr(args, 'hash', None) if args.command == 'set-max' else None
+    set_min_all = getattr(args, 'all', False) if args.command == 'set-min' else False
+    set_max_all = getattr(args, 'all', False) if args.command == 'set-max' else False
     dry_run = getattr(args, 'dry_run', False)
     
     # Parse remaining thresholds if provided
@@ -887,13 +920,37 @@ Examples:
         print("Error: Set-max amount must be positive.")
         sys.exit(1)
     
+    # Validate set-min/set-max arguments
+    if set_min_amount is not None:
+        if not set_min_all and not set_min_hash:
+            print("Error: set-min requires either a hash or --all flag.")
+            sys.exit(1)
+        if set_min_all and set_min_hash:
+            print("Error: set-min cannot use both hash and --all flag.")
+            sys.exit(1)
+        if set_min_hash and len(set_min_hash) != 8:
+            print("Error: Hash must be exactly 8 characters.")
+            sys.exit(1)
+            
+    if set_max_amount is not None:
+        if not set_max_all and not set_max_hash:
+            print("Error: set-max requires either a hash or --all flag.")
+            sys.exit(1)
+        if set_max_all and set_max_hash:
+            print("Error: set-max cannot use both hash and --all flag.")
+            sys.exit(1)
+        if set_max_hash and len(set_max_hash) != 8:
+            print("Error: Hash must be exactly 8 characters.")
+            sys.exit(1)
+    
     if dry_run and not (set_min_amount is not None or set_max_amount is not None):
         print("Error: --dry-run can only be used with set-min or set-max commands.")
         sys.exit(1)
     # Normal operation
     try:
         app.run(show_info=show_info, show_remaining=show_remaining, remaining_dollar_threshold=remaining_dollar_threshold, 
-                remaining_percent_threshold=remaining_percent_threshold, set_min_amount=set_min_amount, set_max_amount=set_max_amount, 
+                remaining_percent_threshold=remaining_percent_threshold, set_min_amount=set_min_amount, set_max_amount=set_max_amount,
+                set_min_hash=set_min_hash, set_max_hash=set_max_hash, set_min_all=set_min_all, set_max_all=set_max_all,
                 dry_run=dry_run)
     except KeyboardInterrupt:
         print("\nOperation cancelled by user.")

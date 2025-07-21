@@ -14,7 +14,7 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 - **Hash Display**: Shows API key hash identifiers (first 8 characters) as the leftmost column for easy identification and management
 - **Filtering by Remaining Balance**: Filter keys by dollar amount and/or percentage remaining
 - **Sorting Options**: Sort by name (alphabetical) or remaining amounts (descending)
-- **API Key Management**: Securely store and validate OpenRouter provisioning keys
+- **API Key Management**: Set minimum remaining amounts or set maximum limits on individual keys by hash or all keys with --all flag
 - **Account Information**: Display account details including usage, limits, and tier status
 - **Configuration Management**: Store configuration in a platform-appropriate location using platformdirs
 - **Key Validation**: Verify API keys are valid before storing them
@@ -68,6 +68,39 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
 
 ## Workflow
 
+## API Key Management
+
+OpenRouter Control provides granular control over individual API keys through hash-based targeting:
+
+### Hash-Based Targeting
+
+- **Individual Key Operations**: Target specific API keys using their 8-character hash identifier (displayed in the leftmost column of all tables)
+- **Bulk Operations**: Apply operations to all API keys using the `--all` flag
+- **Validation**: The tool verifies that specified hashes exist before making any changes
+- **Dry Run Support**: Preview changes with `--dry-run` before committing to modifications
+
+### Supported Operations
+
+- **Set Minimum Remaining**: Ensure a key has at least a specified dollar amount remaining by increasing its limit if necessary
+- **Set Maximum Remaining**: Cap a key's remaining amount by reducing its limit if the remaining amount exceeds the specified threshold
+
+### Usage Examples
+
+```bash
+# Target a specific key by hash
+openrouter-control set-min 10 --hash abc12345
+openrouter-control set-max 50 --hash def67890
+
+# Apply to all keys
+openrouter-control set-min 5 --all
+openrouter-control set-max 100 --all
+
+# Preview changes without applying them
+openrouter-control set-min 15 --hash abc12345 --dry-run
+```
+
+## Usage
+
 ### First Run (No Stored Key)
 
 1. Prompts user for OpenRouter provisioning key (hidden input for security)
@@ -98,11 +131,17 @@ OpenRouter Control is a Python-based CLI tool that helps users manage their Open
   - With percentage: Show keys with less than specified percentage remaining (e.g., `remaining 25%`)
   - With both: Show keys matching either threshold using OR logic (e.g., `remaining 10 25%`)
   - Supports one dollar threshold and one percentage threshold maximum
-- `set-min AMOUNT [--dry-run]`: Set minimum API key remaining amounts to ensure they have at least the specified dollar amount remaining
-  - Example: `set-min 5` ensures all keys have at least $5 remaining
+- `set-min AMOUNT --hash HASH [--dry-run]`: Set minimum API key remaining amount to ensure the specified key has at least the specified dollar amount remaining
+  - Example: `set-min 5 --hash abc12345` ensures the API key with hash abc12345 has at least $5 remaining
   - Use `--dry-run` to preview changes without making them
-- `set-max AMOUNT [--dry-run]`: Set maximum API key remaining amounts by reducing any remaining amounts above the specified dollar amount
-  - Example: `set-max 50` reduces any key remaining amounts above $50 to $50
+- `set-min AMOUNT --all [--dry-run]`: Set minimum API key remaining amounts to ensure all keys have at least the specified dollar amount remaining
+  - Example: `set-min 5 --all` ensures all keys have at least $5 remaining
+  - Use `--dry-run` to preview changes without making them
+- `set-max AMOUNT --hash HASH [--dry-run]`: Set maximum API key remaining amount by reducing the specified key's remaining amount above the specified dollar amount
+  - Example: `set-max 50 --hash abc12345` reduces the API key with hash abc12345 remaining amount to $50 if it's over
+  - Use `--dry-run` to preview changes without making them
+- `set-max AMOUNT --all [--dry-run]`: Set maximum API key remaining amounts by reducing any remaining amounts above the specified dollar amount
+  - Example: `set-max 50 --all` reduces any key remaining amounts above $50 to $50
   - Use `--dry-run` to preview changes without making them
 - `reset`: Reset configuration by deleting the stored API key
 - `config-path`: Show the path to the configuration file and exit
@@ -119,10 +158,12 @@ openrouter-control remaining 10      # Show keys with less than $10 remaining
 openrouter-control remaining 25%     # Show keys with less than 25% remaining
 openrouter-control remaining 10 25%  # Show keys with less than $10 OR less than 25% remaining
 openrouter-control remaining 5 50%   # Show keys with less than $5 OR less than 50% remaining
-openrouter-control set-min 5          # Ensure all API keys have at least $5 remaining
-openrouter-control set-max 50         # Reduce any API key remaining amounts above $50 to $50
-openrouter-control set-min 5 --dry-run      # Show what set-min 5 would do without making changes
-openrouter-control set-max 50 --dry-run     # Show what set-max 50 would do without making changes
+openrouter-control set-min 5 --hash abc12345     # Ensure API key abc12345 has at least $5 remaining
+openrouter-control set-max 50 --hash abc12345    # Reduce API key abc12345 remaining amount to $50 if over
+openrouter-control set-min 5 --all               # Ensure all API keys have at least $5 remaining
+openrouter-control set-max 50 --all              # Reduce any API key remaining amounts above $50 to $50
+openrouter-control set-min 5 --hash abc12345 --dry-run     # Show what set-min would do without making changes
+openrouter-control set-max 50 --hash abc12345 --dry-run    # Show what set-max would do without making changes
 openrouter-control reset             # Reset stored configuration
 openrouter-control config-path       # Show configuration file path
 ```
