@@ -2,6 +2,8 @@
 
 OpenRouter Control is a Python CLI for creating and managing OpenRouter API keys. The tool stores a provisioning key locally and offers commands to view usage, audit remaining budgets and adjust limits.
 
+**⚠️ Disclaimer:** This tool is not affiliated with, endorsed by, or created by OpenRouter. It is an independent tool designed to work with OpenRouter's API. OpenRouter is a trademark of its respective owners.
+
 **Author:** McGroarty  
 **Repository:** <https://github.com/mcgroarty/openrouter-control>  
 **License:** Apache 2.0
