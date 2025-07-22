@@ -30,13 +30,14 @@ The tool formats output in tables that adapt to terminal width:
 - `display_adjustment_table` summarises changes made by the set commands.
 - `display_api_keys` prints detailed per‑key information for the `info` command.
 
-### CSV Export
+### CSV and JSON Export
 
-Several commands support CSV export via `--csv FILENAME`:
+Several commands support CSV and JSON export via `--csv FILENAME` and `--json FILENAME`:
 
 - `write_usage_table_csv` exports usage data with Hash, Name, Usage, Limit, Remaining $, Remaining % columns.
 - `write_remaining_table_csv` exports audit results with the same format as usage but filtered and sorted by remaining amounts.
 - `write_adjustment_table_csv` exports set command results with Hash, Name, Usage, Old Limit, New Limit, Remaining $, Remaining %, Adjustment columns.
+- `write_usage_table_json`, `write_remaining_table_json`, and `write_adjustment_table_json` produce the same information in JSON format.
 
 All CSV functions use Python's `csv.writer` with proper escaping for special characters in key names and consistent formatting for dollar amounts and percentages.
 
