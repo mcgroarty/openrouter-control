@@ -35,8 +35,8 @@ OpenRouter Control is a Python CLI for creating and managing OpenRouter API keys
 
 ## Command Overview
 
-| Command | Description | CSV Export |
-|---------|-------------|------------|
+| Command | Description | CSV/JSON Export |
+|---------|-------------|----------------|
 | `usage` | Show a table of API keys with usage and remaining budget (default) | ✓ |
 | `info` | Display detailed account and key information | |
 | `audit [AMOUNT] [PERCENT]` | List keys with limits sorted by remaining amount. Optional dollar and/or percent thresholds act as OR filters. | ✓ |
@@ -51,9 +51,9 @@ OpenRouter Control is a Python CLI for creating and managing OpenRouter API keys
 
 All `set-*` and `set` commands accept `--hash HASH` to target a single key, `--all` to operate on all keys and `--dry-run` to preview changes.
 
-## CSV Export
+## CSV and JSON Export
 
-The `usage`, `audit`, `set-min`, `set-max`, and `set` commands support CSV export via the `--csv FILENAME` option. This outputs results in standard CSV format with proper escaping for complex key names and dollar amounts. CSV files include appropriate headers and can be imported into spreadsheet applications or processed by other tools.
+The `usage`, `audit`, `set-min`, `set-max`, and `set` commands support CSV export via the `--csv FILENAME` option and JSON export via the `--json FILENAME` option. These files contain the same data shown in the tables. CSV output is formatted for spreadsheets while JSON output is convenient for other programs.
 
 **CSV Formats:**
 
@@ -77,6 +77,10 @@ The `usage`, `audit`, `set-min`, `set-max`, and `set` commands support CSV expor
 ./openrouter-control set-min 5 --all --dry-run --csv proposed_min_adjustments.csv
 ./openrouter-control set-max 50 --hash abc12345 --csv max_adjustment.csv
 ./openrouter-control set 25 --all --dry-run --csv set_all_to_25.csv
+# JSON export examples
+./openrouter-control usage --json usage.json
+./openrouter-control audit 10 --json low_budget_keys.json
+./openrouter-control set-min 5 --all --dry-run --json proposed_min_adjustments.json
 ```
 
 ## Configuration File
