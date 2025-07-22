@@ -5,7 +5,8 @@
 ## Configuration
 
 - The configuration directory is determined by `platformdirs.user_config_dir("openrouter-control")`.
-- The file `openrouter-control.json` stores the provisioning key.
+- The file `openrouter-control.json` stores the provisioning key unless one is
+  supplied via the `OPENROUTER_PROVISIONING_KEY` environment variable.
 - Permissions are set to `600` to limit access to the current user.
 
 ## Command Dispatch
@@ -46,8 +47,11 @@ All CSV functions use Python's `csv.writer` with proper escaping for special cha
 
 ## Workflow
 
-1. On startup `run()` checks the configuration file. If no provisioning key is stored, the user is prompted for it and the key is validated.
-2. The chosen command is executed using the stored key.
+1. On startup `run()` first checks for an `OPENROUTER_PROVISIONING_KEY` environment
+   variable. If present, that key is used for the session and the configuration
+   file is left unchanged. Otherwise the configuration file is loaded and, if no
+   key is found, the user is prompted.
+2. The chosen command is executed using the active key.
 3. Results are printed in the appropriate table format. Errors are reported with clear messages.
 
 See `README.md` for installation instructions and command examples.
