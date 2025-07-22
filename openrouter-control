@@ -40,6 +40,8 @@ class OpenRouterControl:
         self.config_dir = Path(platformdirs.user_config_dir(self.app_name))
         self.config_file = self.config_dir / "openrouter-control.json"
         self.base_url = "https://openrouter.ai/api/v1"
+        # Environment variable that can supply the provisioning key
+        self.env_var_name = "OPENROUTER_PROVISIONING_KEY"
         
     def ensure_config_dir(self):
         """Ensure the configuration directory exists"""
@@ -1081,9 +1083,22 @@ class OpenRouterControl:
         self.check_config_file_permissions(ignore_insecure_permissions)
         
         config = self.load_config()
-        
-        # Check if provisioning key is stored
-        if 'provisioning_key' not in config:
+
+        env_key = os.getenv(self.env_var_name)
+        using_env_key = bool(env_key)
+
+        if using_env_key:
+            api_key = env_key.strip()
+            # Validate the environment-supplied key
+            print("🔍 Validating API key from environment variable...")
+            if not self.validate_api_key(api_key):
+                print("❌ Error: Invalid API key provided in environment variable.")
+                sys.exit(1)
+            if show_info:
+                account_info = self.get_account_info(api_key)
+                if account_info:
+                    self.display_account_info(account_info)
+        elif 'provisioning_key' not in config:
             # Prompt for API key
             api_key = self.prompt_for_api_key()
             
