@@ -31,7 +31,8 @@ OpenRouter Control is a Python CLI for creating and managing OpenRouter API keys
    ./openrouter-control
    ```
 
-   The first run prompts for your provisioning key and saves it to `openrouter-control.json` in a platform specific directory.
+   The first run prompts for your provisioning key and saves it to `openrouter-control.json` in a platform specific directory. You can also
+   set the `OPENROUTER_PROVISIONING_KEY` environment variable to supply the key non-interactively or avoid storing it on disk.
 
 ## Platform Support
 
@@ -118,6 +119,7 @@ The configuration file is stored in the directory reported by `platformdirs.user
 
 - **Provisioning Key Required**: This tool specifically validates that you're using a provisioning key (not a regular API key). Provisioning keys have the necessary permissions to manage other API keys and budgets.
 - The provisioning key is stored locally in plain text. Keep your system secure.
+- You may provide the key via the `OPENROUTER_PROVISIONING_KEY` environment variable to skip interactive entry and avoid local storage.
 - Key input uses `getpass` so it is not echoed to the terminal.
 - Full API key values are only shown once when creating a key.
 

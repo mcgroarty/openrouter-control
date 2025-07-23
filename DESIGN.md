@@ -18,7 +18,7 @@ The tool automatically detects the operating system and adapts:
 
 ## Command Dispatch
 
-`main()` defines subcommands for usage, info, audit, create, delete and limit management. Arguments are parsed and passed to `OpenRouterControl.run()` which implements the application logic. Commands that support CSV export (`usage`, `audit`, `set-min`, `set-max`, `set`) accept an optional `--csv FILENAME` argument to write results to a CSV file instead of or in addition to terminal output.
+`main()` defines subcommands for usage, info, audit, create, delete, limit management (`set-min`, `set-max`, `set`), as well as utility commands like `config-path`, `reset`, and `debuginfo`. Arguments are parsed and passed to `OpenRouterControl.run()` which implements the application logic. Commands that support CSV export (`usage`, `audit`, `set-min`, `set-max`, `set`) accept an optional `--csv FILENAME` argument to write results to a CSV file instead of or in addition to terminal output.
 
 ## API Operations
 
