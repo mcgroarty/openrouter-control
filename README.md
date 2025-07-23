@@ -89,6 +89,7 @@ The configuration file is stored in the directory reported by `platformdirs.user
 
 ## Security Notes
 
+- **Provisioning Key Required**: This tool specifically validates that you're using a provisioning key (not a regular API key). Provisioning keys have the necessary permissions to manage other API keys and budgets.
 - The provisioning key is stored locally in plain text. Keep your system secure.
 - Key input uses `getpass` so it is not echoed to the terminal.
 - Full API key values are only shown once when creating a key.

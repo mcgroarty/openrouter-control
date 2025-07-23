@@ -32,6 +32,11 @@ import platformdirs
 import argparse
 import shutil
 import csv
+import socket
+import ssl
+import urllib3
+from urllib.parse import urlparse
+import datetime
 
 
 class OpenRouterControl:
@@ -75,24 +80,43 @@ class OpenRouterControl:
         except OSError as e:
             print(f"Warning: Unable to check config file permissions: {e}")
     
-    def validate_api_key_format(self, api_key: str) -> bool:
+    def validate_api_key_format(self, api_key: str) -> tuple[bool, str]:
         """Validate API key format before using it"""
-        if not api_key or not isinstance(api_key, str):
-            return False
+        if not api_key:
+            return False, "API key is empty or None"
+        
+        if not isinstance(api_key, str):
+            return False, f"API key must be a string, got {type(api_key).__name__}"
         
         # Remove whitespace
+        original_length = len(api_key)
         api_key = api_key.strip()
+        stripped_length = len(api_key)
+        
+        if original_length != stripped_length:
+            return False, f"API key contains leading/trailing whitespace (original: {original_length} chars, trimmed: {stripped_length} chars)"
         
         # Check basic format: should be alphanumeric with possible hyphens/underscores
         # and reasonable length (typically 32-128 characters for API keys)
-        if len(api_key) < 20 or len(api_key) > 200:
-            return False
+        if len(api_key) < 20:
+            return False, f"API key too short ({len(api_key)} characters, minimum 20 required)"
+        
+        if len(api_key) > 200:
+            return False, f"API key too long ({len(api_key)} characters, maximum 200 allowed)"
         
         # Check for valid characters (alphanumeric, hyphens, underscores, dots)
         if not re.match(r'^[a-zA-Z0-9._-]+$', api_key):
-            return False
+            # Find the first invalid character for better debugging
+            invalid_chars = []
+            for i, char in enumerate(api_key):
+                if not re.match(r'[a-zA-Z0-9._-]', char):
+                    invalid_chars.append(f"'{char}' at position {i}")
+                    if len(invalid_chars) >= 3:  # Limit to first 3 invalid chars
+                        invalid_chars.append("...")
+                        break
+            return False, f"API key contains invalid characters: {', '.join(invalid_chars)}"
         
-        return True
+        return True, ""
     
     def validate_key_name(self, name: str) -> tuple[bool, str]:
         """Validate API key name"""
@@ -159,6 +183,205 @@ class OpenRouterControl:
         
         return sanitized
     
+    def get_network_diagnostics(self, url: str) -> str:
+        """Get detailed network diagnostics for troubleshooting"""
+        diagnostics = []
+        
+        try:
+            parsed_url = urlparse(url)
+            hostname = parsed_url.hostname
+            port = parsed_url.port or (443 if parsed_url.scheme == 'https' else 80)
+            
+            diagnostics.append(f"🌐 NETWORK DIAGNOSTICS")
+            diagnostics.append(f"Target URL: {url}")
+            diagnostics.append(f"Hostname: {hostname}")
+            diagnostics.append(f"Port: {port}")
+            diagnostics.append(f"Scheme: {parsed_url.scheme}")
+            diagnostics.append("")
+            
+            # DNS Resolution
+            try:
+                ip_addresses = socket.getaddrinfo(hostname, port, socket.AF_UNSPEC, socket.SOCK_STREAM)
+                diagnostics.append(f"✅ DNS Resolution: SUCCESS")
+                unique_ips = set()
+                for addr_info in ip_addresses:
+                    ip = addr_info[4][0]
+                    unique_ips.add(ip)
+                diagnostics.append(f"   Resolved IPs: {', '.join(sorted(unique_ips))}")
+            except socket.gaierror as e:
+                diagnostics.append(f"❌ DNS Resolution: FAILED")
+                diagnostics.append(f"   Error: {e}")
+                diagnostics.append(f"   Suggestion: Check DNS settings, try different DNS servers (8.8.8.8, 1.1.1.1)")
+            except Exception as e:
+                diagnostics.append(f"❌ DNS Resolution: ERROR - {e}")
+            
+            diagnostics.append("")
+            
+            # TCP Connection Test
+            try:
+                sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                sock.settimeout(10)
+                result = sock.connect_ex((hostname, port))
+                sock.close()
+                
+                if result == 0:
+                    diagnostics.append(f"✅ TCP Connection: SUCCESS")
+                    diagnostics.append(f"   Port {port} is reachable on {hostname}")
+                else:
+                    diagnostics.append(f"❌ TCP Connection: FAILED")
+                    diagnostics.append(f"   Error code: {result}")
+                    diagnostics.append(f"   Suggestions:")
+                    diagnostics.append(f"   - Check firewall settings")
+                    diagnostics.append(f"   - Verify proxy configuration")
+                    diagnostics.append(f"   - Check if corporate network blocks external connections")
+            except Exception as e:
+                diagnostics.append(f"❌ TCP Connection: ERROR - {e}")
+            
+            diagnostics.append("")
+            
+            # SSL/TLS Information (for HTTPS)
+            if parsed_url.scheme == 'https':
+                try:
+                    context = ssl.create_default_context()
+                    with socket.create_connection((hostname, port), timeout=10) as sock:
+                        with context.wrap_socket(sock, server_hostname=hostname) as ssock:
+                            cert = ssock.getpeercert()
+                            cipher = ssock.cipher()
+                            
+                            diagnostics.append(f"✅ SSL/TLS Connection: SUCCESS")
+                            diagnostics.append(f"   Protocol: {ssock.version()}")
+                            if cipher:
+                                diagnostics.append(f"   Cipher: {cipher[0]} ({cipher[1]} bits)")
+                            
+                            if cert:
+                                not_after = datetime.datetime.strptime(cert['notAfter'], '%b %d %H:%M:%S %Y %Z')
+                                days_until_expiry = (not_after - datetime.datetime.now()).days
+                                diagnostics.append(f"   Certificate valid until: {cert['notAfter']}")
+                                diagnostics.append(f"   Days until expiry: {days_until_expiry}")
+                                
+                                if 'subject' in cert:
+                                    subject = dict(x[0] for x in cert['subject'])
+                                    if 'commonName' in subject:
+                                        diagnostics.append(f"   Certificate CN: {subject['commonName']}")
+                                
+                                if days_until_expiry < 30:
+                                    diagnostics.append(f"   ⚠️  Certificate expires soon!")
+                
+                except ssl.SSLError as e:
+                    diagnostics.append(f"❌ SSL/TLS Connection: FAILED")
+                    diagnostics.append(f"   SSL Error: {e}")
+                    diagnostics.append(f"   Suggestions:")
+                    diagnostics.append(f"   - Update system SSL certificates")
+                    diagnostics.append(f"   - Check system date and time")
+                    diagnostics.append(f"   - Verify certificate store is up to date")
+                    if "certificate verify failed" in str(e).lower():
+                        diagnostics.append(f"   - Certificate verification failed - may be self-signed or invalid")
+                    elif "handshake failure" in str(e).lower():
+                        diagnostics.append(f"   - SSL handshake failed - check TLS version compatibility")
+                except Exception as e:
+                    diagnostics.append(f"❌ SSL/TLS Connection: ERROR - {e}")
+            
+            diagnostics.append("")
+            
+            # System Information
+            diagnostics.append(f"🖥️  SYSTEM INFORMATION")
+            diagnostics.append(f"Python version: {sys.version.split()[0]}")
+            diagnostics.append(f"Requests version: {requests.__version__}")
+            diagnostics.append(f"urllib3 version: {urllib3.__version__}")
+            
+            # Check for proxy settings
+            proxy_env_vars = ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy']
+            proxy_settings = {}
+            for var in proxy_env_vars:
+                value = os.environ.get(var)
+                if value:
+                    proxy_settings[var] = value
+            
+            if proxy_settings:
+                diagnostics.append(f"🔀 PROXY SETTINGS DETECTED:")
+                for var, value in proxy_settings.items():
+                    diagnostics.append(f"   {var}: {value}")
+                diagnostics.append(f"   Note: Proxy may affect connections")
+            else:
+                diagnostics.append(f"🔀 No proxy environment variables detected")
+            
+        except Exception as e:
+            diagnostics.append(f"❌ Diagnostics failed: {e}")
+        
+        return "\n".join(diagnostics)
+    
+    def print_verbose_network_error(self, error: Exception, url: str = None):
+        """Print verbose troubleshooting information for network errors"""
+        if url is None:
+            url = self.base_url
+        
+        print("\n" + "="*60)
+        print("🔧 VERBOSE NETWORK TROUBLESHOOTING")
+        print("="*60)
+        
+        # Print the original error
+        error_type = type(error).__name__
+        print(f"❌ ERROR TYPE: {error_type}")
+        print(f"❌ ERROR MESSAGE: {str(error)}")
+        print()
+        
+        # Provide specific guidance based on error type
+        if isinstance(error, requests.exceptions.Timeout):
+            print("⏰ TIMEOUT ERROR ANALYSIS:")
+            print("   • The request took longer than 30 seconds to complete")
+            print("   • This could indicate:")
+            print("     - Slow internet connection")
+            print("     - Server overload or maintenance")
+            print("     - Network congestion")
+            print("     - Firewall blocking the connection")
+            print()
+            
+        elif isinstance(error, requests.exceptions.ConnectionError):
+            print("🌐 CONNECTION ERROR ANALYSIS:")
+            print("   • Unable to establish a connection to the server")
+            print("   • This could indicate:")
+            print("     - No internet connection")
+            print("     - DNS resolution failure")
+            print("     - Firewall blocking the connection")
+            print("     - Proxy configuration issues")
+            print("     - Server is down or unreachable")
+            print()
+            
+        elif isinstance(error, requests.exceptions.SSLError):
+            print("🔒 SSL/TLS ERROR ANALYSIS:")
+            print("   • SSL/TLS certificate or connection issue")
+            print("   • This could indicate:")
+            print("     - Outdated system certificates")
+            print("     - Incorrect system date/time")
+            print("     - Corporate firewall with SSL inspection")
+            print("     - Server certificate issues")
+            print("     - TLS version incompatibility")
+            print()
+        
+        # Run network diagnostics
+        try:
+            diagnostics = self.get_network_diagnostics(url)
+            print(diagnostics)
+        except Exception as diag_error:
+            print(f"❌ Unable to run diagnostics: {diag_error}")
+        
+        print("\n" + "="*60)
+        print("💡 GENERAL TROUBLESHOOTING STEPS:")
+        print("="*60)
+        print("1. Check your internet connection")
+        print("2. Try accessing https://openrouter.ai in a web browser")
+        print("3. Check if you're behind a corporate firewall or proxy")
+        print("4. Verify your system date and time are correct")
+        print("5. Update your system's SSL certificates")
+        print("6. Try again in a few minutes (server may be temporarily unavailable)")
+        print("7. If using a VPN, try disconnecting and reconnecting")
+        print()
+        print("🆘 If the problem persists:")
+        print("   • Contact your network administrator if on a corporate network")
+        print("   • Check OpenRouter's status page or social media for service issues")
+        print("   • Try from a different network or device to isolate the issue")
+        print("="*60)
+    
     def load_config(self) -> Dict[str, Any]:
         """Load configuration from file"""
         if not self.config_file.exists():
@@ -186,11 +409,12 @@ class OpenRouterControl:
             print(f"Error saving config file: {e}")
             sys.exit(1)
     
-    def validate_api_key(self, api_key: str) -> bool:
+    def validate_api_key(self, api_key: str) -> tuple[bool, str]:
         """Validate API key by making a test request"""
         # First validate the format
-        if not self.validate_api_key_format(api_key):
-            return False
+        format_valid, format_error = self.validate_api_key_format(api_key)
+        if not format_valid:
+            return False, f"Format validation failed: {format_error}"
         
         headers = {
             "Authorization": f"Bearer {api_key}",
@@ -199,14 +423,97 @@ class OpenRouterControl:
         
         try:
             response = requests.get(f"{self.base_url}/auth/key", headers=headers, timeout=30)
-            return response.status_code == 200
-        except requests.RequestException:
-            return False
+            if response.status_code == 200:
+                return True, ""
+            elif response.status_code == 401:
+                return False, "Authentication failed - API key is invalid or expired"
+            elif response.status_code == 403:
+                return False, "Access forbidden - API key may not have required permissions"
+            elif response.status_code == 429:
+                return False, "Rate limited - too many requests, please try again later"
+            elif response.status_code >= 500:
+                return False, f"OpenRouter server error (HTTP {response.status_code}) - please try again later"
+            else:
+                try:
+                    error_data = response.json()
+                    error_msg = error_data.get('error', {}).get('message', 'Unknown error')
+                    return False, f"HTTP {response.status_code}: {error_msg}"
+                except (ValueError, KeyError):
+                    return False, f"HTTP {response.status_code}: {response.text[:100] if response.text else 'No error message'}"
+        except requests.exceptions.Timeout as e:
+            self.print_verbose_network_error(e, f"{self.base_url}/auth/key")
+            return False, "Request timed out - check your internet connection or try again later"
+        except requests.exceptions.ConnectionError as e:
+            self.print_verbose_network_error(e, f"{self.base_url}/auth/key")
+            return False, "Connection failed - check your internet connection and firewall settings"
+        except requests.exceptions.SSLError as e:
+            self.print_verbose_network_error(e, f"{self.base_url}/auth/key")
+            return False, "SSL/TLS error - check your system's SSL certificates"
+        except requests.RequestException as e:
+            self.print_verbose_network_error(e, f"{self.base_url}/auth/key")
+            return False, f"Network error: {str(e)}"
+    
+    def validate_provisioning_key(self, api_key: str) -> tuple[bool, str]:
+        """Validate that the API key is specifically a provisioning key"""
+        # First validate the format
+        format_valid, format_error = self.validate_api_key_format(api_key)
+        if not format_valid:
+            return False, f"Format validation failed: {format_error}"
+        
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+        
+        try:
+            response = requests.get(f"{self.base_url}/auth/key", headers=headers, timeout=30)
+            if response.status_code == 200:
+                data = response.json()
+                # Check if the response indicates this is a provisioning key
+                if 'data' in data:
+                    account_data = data['data']
+                    is_provisioning = account_data.get('is_provisioning_key', False)
+                    
+                    if not is_provisioning:
+                        return False, "This appears to be a regular API key, not a provisioning key. Provisioning keys are required to manage other API keys and budgets."
+                    
+                    return True, ""
+                else:
+                    # If we can't determine the key type, warn the user
+                    return False, "Unable to verify if this is a provisioning key. The API response format was unexpected."
+            elif response.status_code == 401:
+                return False, "Authentication failed - API key is invalid or expired"
+            elif response.status_code == 403:
+                return False, "Access forbidden - API key may not have required permissions (likely not a provisioning key)"
+            elif response.status_code == 429:
+                return False, "Rate limited - too many requests, please try again later"
+            elif response.status_code >= 500:
+                return False, f"OpenRouter server error (HTTP {response.status_code}) - please try again later"
+            else:
+                try:
+                    error_data = response.json()
+                    error_msg = error_data.get('error', {}).get('message', 'Unknown error')
+                    return False, f"HTTP {response.status_code}: {error_msg}"
+                except (ValueError, KeyError):
+                    return False, f"HTTP {response.status_code}: {response.text[:100] if response.text else 'No error message'}"
+        except requests.exceptions.Timeout as e:
+            self.print_verbose_network_error(e, f"{self.base_url}/auth/key")
+            return False, "Request timed out - check your internet connection or try again later"
+        except requests.exceptions.ConnectionError as e:
+            self.print_verbose_network_error(e, f"{self.base_url}/auth/key")
+            return False, "Connection failed - check your internet connection and firewall settings"
+        except requests.exceptions.SSLError as e:
+            self.print_verbose_network_error(e, f"{self.base_url}/auth/key")
+            return False, "SSL/TLS error - check your system's SSL certificates"
+        except requests.RequestException as e:
+            self.print_verbose_network_error(e, f"{self.base_url}/auth/key")
+            return False, f"Network error: {str(e)}"
     
     def get_account_info(self, api_key: str) -> Optional[Dict[str, Any]]:
         """Get account information"""
-        if not self.validate_api_key_format(api_key):
-            print("Error: Invalid API key format")
+        format_valid, format_error = self.validate_api_key_format(api_key)
+        if not format_valid:
+            print(f"Error: Invalid API key format - {format_error}")
             return None
         
         headers = {
@@ -221,14 +528,17 @@ class OpenRouterControl:
             else:
                 print(f"Error getting account info: HTTP {response.status_code}")
                 return None
-        except requests.RequestException as e:
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError, 
+                requests.exceptions.SSLError, requests.RequestException) as e:
             print(f"Error connecting to OpenRouter: {e}")
+            self.print_verbose_network_error(e, f"{self.base_url}/auth/key")
             return None
     
     def list_api_keys(self, api_key: str) -> Optional[list]:
         """List all API keys for the account"""
-        if not self.validate_api_key_format(api_key):
-            print("Error: Invalid API key format")
+        format_valid, format_error = self.validate_api_key_format(api_key)
+        if not format_valid:
+            print(f"Error: Invalid API key format - {format_error}")
             return None
         
         headers = {
@@ -243,15 +553,18 @@ class OpenRouterControl:
             else:
                 print(f"Error listing API keys: HTTP {response.status_code}")
                 return None
-        except requests.RequestException as e:
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError, 
+                requests.exceptions.SSLError, requests.RequestException) as e:
             print(f"Error connecting to OpenRouter: {e}")
+            self.print_verbose_network_error(e, f"{self.base_url}/keys")
             return None
     
     def update_api_key_limit(self, provisioning_key: str, key_id: str, new_limit: float) -> bool:
         """Update the limit for a specific API key"""
         # Validate inputs
-        if not self.validate_api_key_format(provisioning_key):
-            print("Error: Invalid provisioning key format")
+        format_valid, format_error = self.validate_api_key_format(provisioning_key)
+        if not format_valid:
+            print(f"Error: Invalid provisioning key format - {format_error}")
             return False
         
         is_valid, error_msg = self.validate_limit_amount(new_limit)
@@ -287,15 +600,18 @@ class OpenRouterControl:
                 elif response.status_code == 400:
                     print("Bad request. Check the limit value.")
                 return False
-        except requests.RequestException as e:
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError, 
+                requests.exceptions.SSLError, requests.RequestException) as e:
             print(f"Error connecting to OpenRouter: {e}")
+            self.print_verbose_network_error(e, f"{self.base_url}/keys/{key_id}")
             return False
     
     def create_api_key(self, provisioning_key: str, name: str, limit: float) -> Optional[Dict[str, Any]]:
         """Create a new API key with the specified name and limit"""
         # Validate inputs
-        if not self.validate_api_key_format(provisioning_key):
-            print("Error: Invalid provisioning key format")
+        format_valid, format_error = self.validate_api_key_format(provisioning_key)
+        if not format_valid:
+            print(f"Error: Invalid provisioning key format - {format_error}")
             return None
         
         is_valid, error_msg = self.validate_key_name(name)
@@ -334,15 +650,18 @@ class OpenRouterControl:
                 elif response.status_code == 409:
                     print("Conflict. A key with this name may already exist.")
                 return None
-        except requests.RequestException as e:
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError, 
+                requests.exceptions.SSLError, requests.RequestException) as e:
             print(f"Error connecting to OpenRouter: {e}")
+            self.print_verbose_network_error(e, f"{self.base_url}/keys")
             return None
     
     def delete_api_key(self, provisioning_key: str, key_id: str) -> bool:
         """Delete an API key by its ID"""
         # Validate inputs
-        if not self.validate_api_key_format(provisioning_key):
-            print("Error: Invalid provisioning key format")
+        format_valid, format_error = self.validate_api_key_format(provisioning_key)
+        if not format_valid:
+            print(f"Error: Invalid provisioning key format - {format_error}")
             return False
         
         # Sanitize key_id (should be a hash)
@@ -367,8 +686,10 @@ class OpenRouterControl:
                 elif response.status_code == 403:
                     print("Permission denied. Ensure you're using a provisioning key.")
                 return False
-        except requests.RequestException as e:
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError, 
+                requests.exceptions.SSLError, requests.RequestException) as e:
             print(f"Error connecting to OpenRouter: {e}")
+            self.print_verbose_network_error(e, f"{self.base_url}/keys/{key_id}")
             return False
     
     def prompt_for_api_key(self) -> str:
@@ -413,16 +734,37 @@ class OpenRouterControl:
                 print("❌ Error: API key cannot be empty.")
                 continue
             
-            if not self.validate_api_key_format(api_key):
-                print("❌ Error: Invalid API key format. Please check your key and try again.")
+            print("🔍 Validating provisioning key...")
+            is_valid, error_msg = self.validate_provisioning_key(api_key)
+            if not is_valid:
+                print(f"❌ Error: {error_msg}")
                 if attempt < max_attempts - 1:
                     print(f"   Attempts remaining: {max_attempts - attempt - 1}")
+                    print()
+                    print("💡 Troubleshooting tips:")
+                    if "regular API key" in error_msg.lower():
+                        print("   • You need a PROVISIONING key, not a regular API key")
+                        print("   • Create one at: https://openrouter.ai/settings/provisioning-keys")
+                        print("   • Provisioning keys have special permissions to manage other keys")
+                    elif "authentication failed" in error_msg.lower():
+                        print("   • Double-check the key for typos")
+                        print("   • Ensure the key hasn't expired")
+                        print("   • Verify you copied the complete key")
+                    elif "access forbidden" in error_msg.lower():
+                        print("   • This may be a regular API key instead of a provisioning key")
+                        print("   • Create a provisioning key at: https://openrouter.ai/settings/provisioning-keys")
+                    print()
                 continue
             
+            print("✅ Provisioning key validated successfully!")
             return api_key
         
         print("❌ Maximum attempts exceeded. Exiting.")
-        print("💡 Tip: You can run this tool again anytime to retry.")
+        print()
+        print("💡 Remember:")
+        print("   • You need a PROVISIONING key, not a regular API key")
+        print("   • Create one at: https://openrouter.ai/settings/provisioning-keys")
+        print("   • You can run this tool again anytime to retry")
         sys.exit(1)
     
     def display_account_info(self, account_info: Dict[str, Any]):
@@ -1193,9 +1535,15 @@ class OpenRouterControl:
         if using_env_key:
             api_key = env_key.strip()
             # Validate the environment-supplied key
-            print("🔍 Validating API key from environment variable...")
-            if not self.validate_api_key(api_key):
-                print("❌ Error: Invalid API key provided in environment variable.")
+            print("🔍 Validating provisioning key from environment variable...")
+            valid, error_msg = self.validate_provisioning_key(api_key)
+            if not valid:
+                print(f"❌ Error: Invalid provisioning key provided in environment variable.")
+                print(f"    Details: {error_msg}")
+                if "regular API key" in error_msg.lower():
+                    print()
+                    print("💡 Note: You need a PROVISIONING key, not a regular API key")
+                    print("   Create one at: https://openrouter.ai/settings/provisioning-keys")
                 sys.exit(1)
             if show_info:
                 account_info = self.get_account_info(api_key)
@@ -1205,16 +1553,11 @@ class OpenRouterControl:
             # Prompt for API key
             api_key = self.prompt_for_api_key()
             
-            # Validate the key
-            print("🔍 Validating API key with OpenRouter...")
-            if not self.validate_api_key(api_key):
-                print("❌ Error: Invalid API key or unable to connect to OpenRouter.")
-                sys.exit(1)
-            
+            # The prompt_for_api_key method now handles validation internally
             # Get and display account info to confirm access
             account_info = self.get_account_info(api_key)
             if account_info:
-                print("✅ API key validated successfully!")
+                print("✅ Provisioning key setup complete!")
                 if show_info:
                     self.display_account_info(account_info)
             else:
@@ -1243,10 +1586,16 @@ class OpenRouterControl:
             api_key = config['provisioning_key']
             
             # Validate stored key is still valid
-            if not self.validate_api_key(api_key):
-                print("❌ STORED API KEY NO LONGER VALID")
+            valid, error_msg = self.validate_provisioning_key(api_key)
+            if not valid:
+                print("❌ STORED PROVISIONING KEY NO LONGER VALID")
                 print("=" * 50)
                 print("The stored provisioning key is no longer valid or accessible.")
+                print(f"Error details: {error_msg}")
+                if "regular API key" in error_msg.lower():
+                    print()
+                    print("💡 The stored key appears to be a regular API key, not a provisioning key.")
+                    print("   This tool requires a PROVISIONING key to manage other API keys.")
                 print()
                 print("🛠️  RESOLUTION OPTIONS:")
                 print("   1. Delete config and re-enter key:")

@@ -17,7 +17,8 @@
 
 `OpenRouterControl` communicates with the OpenRouter API:
 
-- `validate_api_key` makes a test request to `/auth/key` to confirm the provisioning key.
+- `validate_api_key` makes a test request to `/auth/key` to confirm API key validity.
+- `validate_provisioning_key` makes a test request to `/auth/key` and specifically checks that the key is a provisioning key (has `is_provisioning_key: true` in the response). This prevents users from accidentally providing regular API keys instead of provisioning keys.
 - `get_account_info` retrieves account details.
 - `list_api_keys` fetches all keys with `/keys`.
 - `create_api_key`, `update_api_key_limit` and `delete_api_key` manage individual keys.
