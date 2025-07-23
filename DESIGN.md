@@ -7,7 +7,14 @@
 - The configuration directory is determined by `platformdirs.user_config_dir("openrouter-control")`.
 - The file `openrouter-control.json` stores the provisioning key unless one is
   supplied via the `OPENROUTER_PROVISIONING_KEY` environment variable.
-- Permissions are set to `600` to limit access to the current user.
+- Permissions are set to `600` to limit access to the current user (Unix/Linux/macOS only).
+
+### Cross-Platform Compatibility
+
+The tool automatically detects the operating system and adapts:
+
+- **Unix/Linux/macOS**: Uses `os.statvfs()` for disk space, `os.getuid()` for user info, sets file permissions with `chmod`.
+- **Windows**: Uses `shutil.disk_usage()` for disk space, `USERNAME` environment variable for user info, relies on NTFS permissions instead of `chmod`. Error messages show Windows-appropriate commands (`del`, `mkdir`, `set`, `chkdsk`).
 
 ## Command Dispatch
 

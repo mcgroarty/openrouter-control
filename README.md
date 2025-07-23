@@ -33,6 +33,19 @@ OpenRouter Control is a Python CLI for creating and managing OpenRouter API keys
 
    The first run prompts for your provisioning key and saves it to `openrouter-control.json` in a platform specific directory.
 
+## Platform Support
+
+This tool is cross-platform and has been tested on:
+
+- **Linux/macOS**: Full Unix-style permissions and diagnostics
+- **Windows**: Automatic adaptation with Windows-specific features:
+  - Uses `shutil.disk_usage()` for disk space checking
+  - Shows Windows commands in help text (`del`, `mkdir`, `set`, `chkdsk`)
+  - Uses `%LOCALAPPDATA%` for configuration storage
+  - Skips Unix file permission checks that don't apply to Windows
+
+The tool automatically detects your operating system and adapts accordingly.
+
 ## Command Overview
 
 | Command | Description | CSV/JSON Export |
@@ -63,13 +76,24 @@ The `usage`, `audit`, `set-min`, `set-max`, and `set` commands support CSV expor
 ## Examples
 
 ```bash
-# Basic commands
+# Basic commands (Unix/Linux/macOS)
 ./openrouter-control info
 ./openrouter-control audit 10 25%
 ./openrouter-control create "My Project" 50
 ./openrouter-control set-min 5 --hash abc12345
 ./openrouter-control delete abc12345
+```
 
+```powershell
+# Basic commands (Windows)
+python openrouter-control info
+python openrouter-control audit 10 25%
+python openrouter-control create "My Project" 50
+python openrouter-control set-min 5 --hash abc12345
+python openrouter-control delete abc12345
+```
+
+```bash
 # CSV export examples
 ./openrouter-control usage --csv usage.csv
 ./openrouter-control audit 10 --csv low_budget_keys.csv

@@ -24,6 +24,7 @@ import os
 import re
 import stat
 import sys
+import errno
 import requests
 from pathlib import Path
 import getpass
@@ -62,7 +63,8 @@ class OpenRouterControl:
             file_mode = file_stat.st_mode
             
             # Check if file is readable by group or others (insecure)
-            if file_mode & (stat.S_IRGRP | stat.S_IROTH | stat.S_IWGRP | stat.S_IWOTH):
+            # On Windows, these permission checks are not as relevant, so we're more lenient
+            if os.name != 'nt' and file_mode & (stat.S_IRGRP | stat.S_IROTH | stat.S_IWGRP | stat.S_IWOTH):
                 if ignore_insecure_permissions:
                     print("⚠️  WARNING: Config file has insecure permissions but continuing due to --ignore-insecure-permissions")
                     return
@@ -72,8 +74,12 @@ class OpenRouterControl:
                 print(f"Current permissions: {oct(file_mode)[-3:]}")
                 print("\nThe config file contains sensitive API keys and should only be readable by the current user.")
                 print("\nTo fix this issue, you can:")
-                print(f"1. Delete the config file and re-run the script: rm '{self.config_file}'")
-                print(f"2. Fix permissions manually: chmod 600 '{self.config_file}'")
+                if os.name == 'nt':
+                    print(f"1. Delete the config file and re-run the script: del '{self.config_file}'")
+                    print(f"2. Ensure the file is in your user profile directory (which it should be)")
+                else:
+                    print(f"1. Delete the config file and re-run the script: rm '{self.config_file}'")
+                    print(f"2. Fix permissions manually: chmod 600 '{self.config_file}'")
                 print("3. Use --ignore-insecure-permissions to continue anyway (NOT recommended)")
                 sys.exit(1)
                 
@@ -440,7 +446,6 @@ class OpenRouterControl:
             print()
             
         elif hasattr(error, 'errno'):
-            import errno
             errno_val = getattr(error, 'errno', None)
             if errno_val == errno.ENOSPC:
                 print("💾 DISK SPACE ERROR:")
@@ -465,7 +470,10 @@ class OpenRouterControl:
                 dir_stat = self.config_dir.stat()
                 print(f"   Directory permissions: {oct(dir_stat.st_mode)[-3:]}")
                 print(f"   Directory owner UID: {dir_stat.st_uid}")
-                print(f"   Current user UID: {os.getuid()}")
+                if hasattr(os, 'getuid'):
+                    print(f"   Current user UID: {os.getuid()}")
+                else:
+                    print(f"   Current user: {os.getenv('USERNAME', 'Unknown')}")
             else:
                 print(f"❌ Config directory does not exist: {self.config_dir}")
                 
@@ -489,13 +497,23 @@ class OpenRouterControl:
                 print(f"ℹ️  Config file does not exist (will be created): {self.config_file}")
             
             # Check available disk space
-            statvfs = os.statvfs(self.config_dir.parent if self.config_dir.exists() else self.config_dir.parent.parent)
-            available_bytes = statvfs.f_bavail * statvfs.f_frsize
-            available_mb = available_bytes / (1024 * 1024)
-            print(f"💾 Available disk space: {available_mb:.1f} MB")
-            
-            if available_mb < 1:
-                print("   ⚠️  WARNING: Very low disk space!")
+            try:
+                if hasattr(os, 'statvfs'):
+                    # Unix/Linux/macOS
+                    statvfs = os.statvfs(self.config_dir.parent if self.config_dir.exists() else self.config_dir.parent.parent)
+                    available_bytes = statvfs.f_bavail * statvfs.f_frsize
+                else:
+                    # Windows
+                    import shutil
+                    available_bytes = shutil.disk_usage(self.config_dir.parent if self.config_dir.exists() else self.config_dir.parent.parent).free
+                
+                available_mb = available_bytes / (1024 * 1024)
+                print(f"💾 Available disk space: {available_mb:.1f} MB")
+                
+                if available_mb < 1:
+                    print("   ⚠️  WARNING: Very low disk space!")
+            except Exception as disk_error:
+                print(f"❌ Unable to check disk space: {disk_error}")
             
         except Exception as diag_error:
             print(f"❌ Unable to run filesystem diagnostics: {diag_error}")
@@ -506,13 +524,25 @@ class OpenRouterControl:
         print("1. Check available disk space")
         print("2. Verify you have write permissions to your home directory")
         print("3. Try creating the directory manually:")
-        print(f"   mkdir -p '{self.config_dir}'")
+        if os.name == 'nt':
+            print(f"   mkdir '{self.config_dir}'")
+        else:
+            print(f"   mkdir -p '{self.config_dir}'")
         print("4. Check if the filesystem is mounted read-only:")
-        print("   mount | grep $(df . | tail -1 | awk '{print $1}')")
-        print("5. Verify file system integrity if on Linux/macOS:")
-        print("   fsck (requires unmounting) or use disk utility")
+        if os.name == 'nt':
+            print("   fsutil fsinfo volumeinfo C:\\")
+        else:
+            print("   mount | grep $(df . | tail -1 | awk '{print $1}')")
+        print("5. Verify file system integrity:")
+        if os.name == 'nt':
+            print("   chkdsk (run as administrator)")
+        else:
+            print("   fsck (requires unmounting) or use disk utility")
         print("6. Try using a different location by setting XDG_CONFIG_HOME:")
-        print("   export XDG_CONFIG_HOME=/tmp/config")
+        if os.name == 'nt':
+            print("   set XDG_CONFIG_HOME=C:\\temp\\config")
+        else:
+            print("   export XDG_CONFIG_HOME=/tmp/config")
         print()
         print("🆘 If the problem persists:")
         print("   • Check system logs for hardware/filesystem errors")
@@ -542,7 +572,9 @@ class OpenRouterControl:
                 json.dump(config, f, indent=2)
             
             # Set secure permissions on the config file
-            os.chmod(self.config_file, 0o600)
+            # On Windows, the file permissions are handled differently, so we only set chmod on Unix systems
+            if os.name != 'nt':
+                os.chmod(self.config_file, 0o600)
             
         except json.JSONEncodeError as e:
             print(f"\n❌ JSON ENCODING ERROR: Unable to serialize configuration data")
@@ -865,7 +897,10 @@ class OpenRouterControl:
         print("   • No network transmission except to OpenRouter's official API")
         print()
         print("🗑️  HOW TO REMOVE YOUR KEY LATER:")
-        print(f"   • Delete config file: rm '{self.config_file}'")
+        if os.name == 'nt':
+            print(f"   • Delete config file: del '{self.config_file}'")
+        else:
+            print(f"   • Delete config file: rm '{self.config_file}'")
         print(f"   • Or use command: {Path(sys.argv[0]).name} reset")
         print()
         print("⚠️  IMPORTANT SECURITY NOTES:")
@@ -1751,7 +1786,10 @@ class OpenRouterControl:
                 print()
                 print("🛠️  RESOLUTION OPTIONS:")
                 print("   1. Delete config and re-enter key:")
-                print(f"      rm '{self.config_file}'")
+                if os.name == 'nt':
+                    print(f"      del '{self.config_file}'")
+                else:
+                    print(f"      rm '{self.config_file}'")
                 print(f"   2. Use reset command:")
                 print(f"      {Path(sys.argv[0]).name} reset")
                 print("   3. Check if your key was revoked in OpenRouter dashboard")
