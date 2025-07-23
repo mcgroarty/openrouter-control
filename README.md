@@ -59,6 +59,7 @@ The tool automatically detects your operating system and adapts accordingly.
 | `set-max AMOUNT` | Reduce limits to keep remaining budget under AMOUNT | ✓ |
 | `set AMOUNT` | Set remaining budget exactly to AMOUNT | ✓ |
 | `config-path` | Print the path of the configuration file | |
+| `debuginfo` | Show diagnostic information for troubleshooting | |
 | `reset` | Remove the stored provisioning key | |
 | `--version` | Show tool version | |
 
@@ -82,6 +83,7 @@ The `usage`, `audit`, `set-min`, `set-max`, and `set` commands support CSV expor
 ./openrouter-control create "My Project" 50
 ./openrouter-control set-min 5 --hash abc12345
 ./openrouter-control delete abc12345
+./openrouter-control debuginfo
 ```
 
 ```powershell
@@ -91,6 +93,7 @@ python openrouter-control audit 10 25%
 python openrouter-control create "My Project" 50
 python openrouter-control set-min 5 --hash abc12345
 python openrouter-control delete abc12345
+python openrouter-control debuginfo
 ```
 
 ```bash
