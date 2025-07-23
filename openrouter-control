@@ -382,6 +382,145 @@ class OpenRouterControl:
         print("   • Try from a different network or device to isolate the issue")
         print("="*60)
     
+    def print_verbose_config_error(self, error: Exception):
+        """Print verbose troubleshooting information for configuration file errors"""
+        print("\n" + "="*60)
+        print("🔧 VERBOSE CONFIGURATION FILE TROUBLESHOOTING")
+        print("="*60)
+        
+        # Print the original error
+        error_type = type(error).__name__
+        print(f"❌ ERROR TYPE: {error_type}")
+        print(f"❌ ERROR MESSAGE: {str(error)}")
+        print(f"📁 CONFIG FILE PATH: {self.config_file}")
+        print(f"📁 CONFIG DIRECTORY: {self.config_dir}")
+        print()
+        
+        # Provide specific guidance based on error type
+        if isinstance(error, PermissionError):
+            print("🔒 PERMISSION ERROR ANALYSIS:")
+            print("   • Insufficient permissions to write the configuration file")
+            print("   • This could indicate:")
+            print("     - The config directory is read-only")
+            print("     - The config file is owned by another user")
+            print("     - Insufficient user privileges")
+            print("     - The file system is mounted read-only")
+            print("     - SELinux or other security policies blocking access")
+            print()
+            
+        elif isinstance(error, FileNotFoundError):
+            print("📂 FILE NOT FOUND ERROR ANALYSIS:")
+            print("   • Unable to create or access the configuration directory/file")
+            print("   • This could indicate:")
+            print("     - Parent directory doesn't exist and couldn't be created")
+            print("     - Path contains invalid characters")
+            print("     - Network drive or remote filesystem is unavailable")
+            print("     - Symlink pointing to non-existent location")
+            print()
+            
+        elif isinstance(error, OSError):
+            print("💾 SYSTEM ERROR ANALYSIS:")
+            print("   • Operating system level error accessing the file system")
+            print("   • This could indicate:")
+            print("     - Disk full or no space available")
+            print("     - File system corruption")
+            print("     - I/O errors on the storage device")
+            print("     - Network filesystem connection issues")
+            print("     - File name too long")
+            print()
+            
+        elif isinstance(error, json.JSONEncodeError):
+            print("📄 JSON ENCODING ERROR ANALYSIS:")
+            print("   • Unable to convert configuration data to JSON format")
+            print("   • This could indicate:")
+            print("     - Configuration contains non-serializable objects")
+            print("     - Circular references in the data structure")
+            print("     - Invalid Unicode characters")
+            print("     - Custom objects without JSON serialization support")
+            print()
+            
+        elif hasattr(error, 'errno'):
+            import errno
+            errno_val = getattr(error, 'errno', None)
+            if errno_val == errno.ENOSPC:
+                print("💾 DISK SPACE ERROR:")
+                print("   • No space left on device")
+                print()
+            elif errno_val == errno.EACCES:
+                print("🔒 ACCESS DENIED ERROR:")
+                print("   • Permission denied")
+                print()
+            elif errno_val == errno.EROFS:
+                print("💾 READ-ONLY FILESYSTEM ERROR:")
+                print("   • File system is mounted read-only")
+                print()
+        
+        # Check directory and file status
+        try:
+            print("🔍 FILESYSTEM DIAGNOSTICS:")
+            
+            # Check if config directory exists
+            if self.config_dir.exists():
+                print(f"✅ Config directory exists: {self.config_dir}")
+                dir_stat = self.config_dir.stat()
+                print(f"   Directory permissions: {oct(dir_stat.st_mode)[-3:]}")
+                print(f"   Directory owner UID: {dir_stat.st_uid}")
+                print(f"   Current user UID: {os.getuid()}")
+            else:
+                print(f"❌ Config directory does not exist: {self.config_dir}")
+                
+                # Check parent directory
+                parent_dir = self.config_dir.parent
+                if parent_dir.exists():
+                    print(f"✅ Parent directory exists: {parent_dir}")
+                    parent_stat = parent_dir.stat()
+                    print(f"   Parent permissions: {oct(parent_stat.st_mode)[-3:]}")
+                else:
+                    print(f"❌ Parent directory does not exist: {parent_dir}")
+            
+            # Check if config file exists
+            if self.config_file.exists():
+                print(f"✅ Config file exists: {self.config_file}")
+                file_stat = self.config_file.stat()
+                print(f"   File permissions: {oct(file_stat.st_mode)[-3:]}")
+                print(f"   File owner UID: {file_stat.st_uid}")
+                print(f"   File size: {file_stat.st_size} bytes")
+            else:
+                print(f"ℹ️  Config file does not exist (will be created): {self.config_file}")
+            
+            # Check available disk space
+            statvfs = os.statvfs(self.config_dir.parent if self.config_dir.exists() else self.config_dir.parent.parent)
+            available_bytes = statvfs.f_bavail * statvfs.f_frsize
+            available_mb = available_bytes / (1024 * 1024)
+            print(f"💾 Available disk space: {available_mb:.1f} MB")
+            
+            if available_mb < 1:
+                print("   ⚠️  WARNING: Very low disk space!")
+            
+        except Exception as diag_error:
+            print(f"❌ Unable to run filesystem diagnostics: {diag_error}")
+        
+        print("\n" + "="*60)
+        print("💡 GENERAL TROUBLESHOOTING STEPS:")
+        print("="*60)
+        print("1. Check available disk space")
+        print("2. Verify you have write permissions to your home directory")
+        print("3. Try creating the directory manually:")
+        print(f"   mkdir -p '{self.config_dir}'")
+        print("4. Check if the filesystem is mounted read-only:")
+        print("   mount | grep $(df . | tail -1 | awk '{print $1}')")
+        print("5. Verify file system integrity if on Linux/macOS:")
+        print("   fsck (requires unmounting) or use disk utility")
+        print("6. Try using a different location by setting XDG_CONFIG_HOME:")
+        print("   export XDG_CONFIG_HOME=/tmp/config")
+        print()
+        print("🆘 If the problem persists:")
+        print("   • Check system logs for hardware/filesystem errors")
+        print("   • Contact your system administrator")
+        print("   • Consider using --ignore-insecure-permissions as a temporary workaround")
+        print("   • Try running the tool from a different directory with write access")
+        print("="*60)
+    
     def load_config(self) -> Dict[str, Any]:
         """Load configuration from file"""
         if not self.config_file.exists():
@@ -405,8 +544,21 @@ class OpenRouterControl:
             # Set secure permissions on the config file
             os.chmod(self.config_file, 0o600)
             
-        except IOError as e:
-            print(f"Error saving config file: {e}")
+        except json.JSONEncodeError as e:
+            print(f"\n❌ JSON ENCODING ERROR: Unable to serialize configuration data")
+            print(f"Error: {e}")
+            print(f"Configuration data keys: {list(config.keys()) if isinstance(config, dict) else 'Not a dictionary'}")
+            print(f"Configuration data type: {type(config).__name__}")
+            print("\nThis indicates the configuration contains data that cannot be serialized to JSON.")
+            print("Common causes:")
+            print("  • Non-serializable objects (functions, classes, etc.)")
+            print("  • Circular references")
+            print("  • Invalid Unicode characters")
+            sys.exit(1)
+        except (IOError, OSError, PermissionError) as e:
+            print(f"\n❌ CONFIGURATION FILE ERROR: Unable to save configuration")
+            print(f"Attempted to save to: {self.config_file}")
+            self.print_verbose_config_error(e)
             sys.exit(1)
     
     def validate_api_key(self, api_key: str) -> tuple[bool, str]:
