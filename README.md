@@ -39,11 +39,8 @@ OpenRouter Control is a Python CLI for creating and managing OpenRouter API keys
 This tool is cross-platform and has been tested on:
 
 - **Linux/macOS**: Full Unix-style permissions and diagnostics
-- **Windows**: Automatic adaptation with Windows-specific features:
-  - Uses `shutil.disk_usage()` for disk space checking
-  - Shows Windows commands in help text (`del`, `mkdir`, `set`, `chkdsk`)
-  - Uses `%LOCALAPPDATA%` for configuration storage
-  - Skips Unix file permission checks that don't apply to Windows
+- **Windows**: Windows-specific troubleshooting features
+
 
 The tool automatically detects your operating system and adapts accordingly.
 
