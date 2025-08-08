@@ -1765,10 +1765,13 @@ class OpenRouterControl:
     
     def run(self, show_info=False, show_audit=False, audit_dollar_threshold=None, audit_percent_threshold=None, audit_quiet=False,
             set_min_amount=None, set_max_amount=None, set_amount=None, set_min_hash=None, set_max_hash=None, set_hash=None,
-            set_min_all=False, set_max_all=False, set_all=False, dry_run=False, create_name=None, create_amount=None,
+            set_min_all=False, set_max_all=False, set_all=False,
+            set_min_absolute=False, set_max_absolute=False, set_absolute=False,
+            add_amount=None, add_hash=None, add_all=False,
+            dry_run=False, create_name=None, create_amount=None,
             delete_hash=None, ignore_insecure_permissions=False,
-            usage_csv=None, audit_csv=None, set_min_csv=None, set_max_csv=None, set_csv=None,
-            usage_json=None, audit_json=None, set_min_json=None, set_max_json=None, set_json=None):
+            usage_csv=None, audit_csv=None, set_min_csv=None, set_max_csv=None, set_csv=None, add_csv=None,
+            usage_json=None, audit_json=None, set_min_json=None, set_max_json=None, set_json=None, add_json=None):
         """Main application logic"""
         # Check config file permissions before loading
         self.check_config_file_permissions(ignore_insecure_permissions)
@@ -1929,13 +1932,25 @@ class OpenRouterControl:
         # List API keys
         api_keys = self.list_api_keys(api_key)
         if api_keys is not None:
-            # Handle set-min, set-max, and set operations
-            if set_min_amount is not None or set_max_amount is not None or set_amount is not None:
+            # Handle set-min, set-max, set, and add operations
+            if set_min_amount is not None or set_max_amount is not None or set_amount is not None or add_amount is not None:
                 adjustments = []
                 
                 # Determine target hash if specified
-                target_hash = set_min_hash if set_min_amount is not None else (set_max_hash if set_max_amount is not None else set_hash)
-                apply_to_all = set_min_all if set_min_amount is not None else (set_max_all if set_max_amount is not None else set_all)
+                target_hash = (
+                    set_min_hash if set_min_amount is not None else (
+                        set_max_hash if set_max_amount is not None else (
+                            set_hash if set_amount is not None else add_hash
+                        )
+                    )
+                )
+                apply_to_all = (
+                    set_min_all if set_min_amount is not None else (
+                        set_max_all if set_max_amount is not None else (
+                            set_all if set_amount is not None else add_all
+                        )
+                    )
+                )
                 
                 # If a specific hash is requested, verify it exists
                 if target_hash:
@@ -1969,7 +1984,7 @@ class OpenRouterControl:
                     usage = key_info.get('usage', 0.0)
                     old_limit = key_info.get('limit')
                     
-                    # Skip keys without limits for set-min/set-max operations
+                    # Skip keys without limits for set-min/set-max/add operations
                     if old_limit is None:
                         if not dry_run:
                             print(f"Skipping '{name}' - no existing limit")
@@ -1981,30 +1996,43 @@ class OpenRouterControl:
                     
                     if set_min_amount is not None:
                         # Set-min: ensure remaining amount is at least set_min_amount
-                        remaining = max(0, old_limit - usage)
+                        effective_usage = 0.0 if set_min_absolute else usage
+                        remaining = max(0, old_limit - effective_usage)
                         # Round for precise comparison
                         if round(remaining, 2) < round(set_min_amount, 2):
-                            new_limit = round(usage + set_min_amount, 2)
+                            new_limit = round(effective_usage + set_min_amount, 2)
                             needs_update = True
-                            operation_reason = f"set-min to ensure ${set_min_amount:.2f} remaining"
+                            operation_reason = f"set-min to ensure ${set_min_amount:.2f} remaining" + (" (absolute)" if set_min_absolute else "")
                     
                     if set_max_amount is not None:
                         # Set-max: reduce remaining amount if over the set_max_amount
-                        remaining = max(0, old_limit - usage)
+                        effective_usage = 0.0 if set_max_absolute else usage
+                        remaining = max(0, old_limit - effective_usage)
                         # Round for precise comparison
                         if round(remaining, 2) > round(set_max_amount, 2):
-                            new_limit = round(usage + set_max_amount, 2)
+                            new_limit = round(effective_usage + set_max_amount, 2)
                             needs_update = True
-                            operation_reason = f"set-max remaining to ${set_max_amount:.2f}"
+                            operation_reason = f"set-max remaining to ${set_max_amount:.2f}" + (" (absolute)" if set_max_absolute else "")
 
                     if set_amount is not None:
                         # Set: set remaining amount to exactly set_amount
-                        remaining = max(0, old_limit - usage)
+                        effective_usage = 0.0 if set_absolute else usage
+                        remaining = max(0, old_limit - effective_usage)
                         # Compare rounded values to avoid floating-point precision issues
                         if round(remaining, 2) != round(set_amount, 2):
-                            new_limit = round(usage + set_amount, 2)
+                            new_limit = round(effective_usage + set_amount, 2)
                             needs_update = True
-                            operation_reason = f"set remaining to exactly ${set_amount:.2f}"
+                            operation_reason = f"set remaining to exactly ${set_amount:.2f}" + (" (absolute)" if set_absolute else "")
+
+                    if add_amount is not None:
+                        # Add: increase remaining amount by add_amount
+                        remaining = max(0, old_limit - usage)
+                        # Always add the specified amount regardless of current remaining
+                        new_limit = round(old_limit + add_amount, 2)
+                        # Only update if it actually changes (defensive against rounding no-op)
+                        if round(new_limit, 2) != round(old_limit, 2):
+                            needs_update = True
+                            operation_reason = f"add ${add_amount:.2f} to remaining"
                     
                     if needs_update:
                         if dry_run:
@@ -2040,11 +2068,20 @@ class OpenRouterControl:
                             if set_amount is not None:
                                 remaining = max(0, old_limit - usage)
                                 print(f"'{name}' already has exactly ${remaining:.2f} remaining (= ${set_amount:.2f})")
+                            if add_amount is not None:
+                                # For add, skipping only happens when there's no limit; otherwise it's always updated
+                                pass
                 
                 # Display results table
                 if adjustments:
-                    # Determine which CSV file to use based on command
-                    csv_filename = set_min_csv if set_min_amount is not None else (set_max_csv if set_max_amount is not None else set_csv)
+                    # Determine which CSV/JSON file to use based on command
+                    csv_filename = (
+                        set_min_csv if set_min_amount is not None else (
+                            set_max_csv if set_max_amount is not None else (
+                                set_csv if set_amount is not None else add_csv
+                            )
+                        )
+                    )
                     
                     if csv_filename or set_json:
                         try:
@@ -2054,12 +2091,13 @@ class OpenRouterControl:
                                     print(f"DRY RUN - Proposed changes written to {csv_filename}")
                                 else:
                                     print(f"Adjustment summary written to {csv_filename}")
-                            if set_json:
-                                self.write_adjustment_table_json(adjustments, set_json)
+                            if set_json or add_json:
+                                json_filename = set_json if set_amount is not None else add_json
+                                self.write_adjustment_table_json(adjustments, json_filename)
                                 if dry_run:
-                                    print(f"DRY RUN - Proposed changes written to {set_json}")
+                                    print(f"DRY RUN - Proposed changes written to {json_filename}")
                                 else:
-                                    print(f"Adjustment summary written to {set_json}")
+                                    print(f"Adjustment summary written to {json_filename}")
                         except IOError as e:
                             print(f"Error writing output file: {e}")
                             sys.exit(1)
@@ -2142,9 +2180,12 @@ Examples:
   %(prog)s set-min 5 --all                  # Ensure all API keys have at least $5 remaining
   %(prog)s set-max 50 --all                 # Reduce any API key remaining amounts above $50 to $50
   %(prog)s set 25 --all                     # Set all API keys remaining amounts to exactly $25
+    %(prog)s add 5 --hash abc12345            # Add $5 to the remaining amount for API key abc12345
+    %(prog)s add 5 --all                      # Add $5 to the remaining amount for all API keys
   %(prog)s set-min 5 --hash abc12345 --dry-run     # Show what set-min would do without making changes
   %(prog)s set-max 50 --hash abc12345 --dry-run    # Show what set-max would do without making changes
   %(prog)s set 25 --hash abc12345 --dry-run        # Show what set would do without making changes
+    %(prog)s add 5 --hash abc12345 --dry-run         # Show what add would do without making changes
   %(prog)s reset             # Reset configuration (delete stored API key)
   %(prog)s config-path       # Show configuration file path
 
@@ -2204,6 +2245,7 @@ DISCLAIMER: This tool is not affiliated with, endorsed by, or created by OpenRou
     set_min_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
     set_min_parser.add_argument('--csv', metavar='FILENAME', help='Output results as CSV to the specified filename')
     set_min_parser.add_argument('--json', metavar='FILENAME', help='Output results as JSON to the specified filename')
+    set_min_parser.add_argument('--absolute', action='store_true', help='Treat amount as absolute remaining (as if usage were 0)')
     
     # Set-max command
     set_max_parser = subparsers.add_parser('set-max', help='Set maximum API key remaining amounts by reducing any remaining amounts above the specified dollar amount')
@@ -2213,6 +2255,7 @@ DISCLAIMER: This tool is not affiliated with, endorsed by, or created by OpenRou
     set_max_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
     set_max_parser.add_argument('--csv', metavar='FILENAME', help='Output results as CSV to the specified filename')
     set_max_parser.add_argument('--json', metavar='FILENAME', help='Output results as JSON to the specified filename')
+    set_max_parser.add_argument('--absolute', action='store_true', help='Treat amount as absolute remaining (as if usage were 0)')
 
     # Set command
     set_parser = subparsers.add_parser('set', help='Set absolute API key remaining amounts to the specified dollar amount')
@@ -2222,6 +2265,16 @@ DISCLAIMER: This tool is not affiliated with, endorsed by, or created by OpenRou
     set_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
     set_parser.add_argument('--csv', metavar='FILENAME', help='Output results as CSV to the specified filename')
     set_parser.add_argument('--json', metavar='FILENAME', help='Output results as JSON to the specified filename')
+    set_parser.add_argument('--absolute', action='store_true', help='Treat amount as absolute remaining (as if usage were 0)')
+
+    # Add command
+    add_parser = subparsers.add_parser('add', help='Add the specified dollar amount to API key remaining amounts')
+    add_parser.add_argument('amount', type=float, help='Dollar amount to add (e.g., "5" or "5.00")')
+    add_parser.add_argument('--hash', help='API key hash (first 8 characters) to operate on')
+    add_parser.add_argument('--all', action='store_true', help='Apply to all API keys (required if --hash is not specified)')
+    add_parser.add_argument('--dry-run', action='store_true', help='Show what changes would be made without actually executing them')
+    add_parser.add_argument('--csv', metavar='FILENAME', help='Output results as CSV to the specified filename')
+    add_parser.add_argument('--json', metavar='FILENAME', help='Output results as JSON to the specified filename')
     
     parser.add_argument(
         '--version',
@@ -2271,12 +2324,18 @@ DISCLAIMER: This tool is not affiliated with, endorsed by, or created by OpenRou
     set_min_amount = getattr(args, 'amount', None) if args.command == 'set-min' else None
     set_max_amount = getattr(args, 'amount', None) if args.command == 'set-max' else None
     set_amount = getattr(args, 'amount', None) if args.command == 'set' else None
+    add_amount = getattr(args, 'amount', None) if args.command == 'add' else None
     set_min_hash = getattr(args, 'hash', None) if args.command == 'set-min' else None
     set_max_hash = getattr(args, 'hash', None) if args.command == 'set-max' else None
     set_hash = getattr(args, 'hash', None) if args.command == 'set' else None
+    set_min_absolute = getattr(args, 'absolute', False) if args.command == 'set-min' else False
+    set_max_absolute = getattr(args, 'absolute', False) if args.command == 'set-max' else False
+    set_absolute = getattr(args, 'absolute', False) if args.command == 'set' else False
+    add_hash = getattr(args, 'hash', None) if args.command == 'add' else None
     set_min_all = getattr(args, 'all', False) if args.command == 'set-min' else False
     set_max_all = getattr(args, 'all', False) if args.command == 'set-max' else False
     set_all = getattr(args, 'all', False) if args.command == 'set' else False
+    add_all = getattr(args, 'all', False) if args.command == 'add' else False
     dry_run = getattr(args, 'dry_run', False)
     ignore_insecure_permissions = args.ignore_insecure_permissions
     # CSV filename arguments
@@ -2285,6 +2344,7 @@ DISCLAIMER: This tool is not affiliated with, endorsed by, or created by OpenRou
     set_min_csv = getattr(args, 'csv', None) if args.command == 'set-min' else None
     set_max_csv = getattr(args, 'csv', None) if args.command == 'set-max' else None
     set_csv = getattr(args, 'csv', None) if args.command == 'set' else None
+    add_csv = getattr(args, 'csv', None) if args.command == 'add' else None
 
     # JSON filename arguments
     usage_json = getattr(args, 'json', None) if args.command in ['usage', None] else None
@@ -2292,6 +2352,7 @@ DISCLAIMER: This tool is not affiliated with, endorsed by, or created by OpenRou
     set_min_json = getattr(args, 'json', None) if args.command == 'set-min' else None
     set_max_json = getattr(args, 'json', None) if args.command == 'set-max' else None
     set_json = getattr(args, 'json', None) if args.command == 'set' else None
+    add_json = getattr(args, 'json', None) if args.command == 'add' else None
     
     # Parse audit thresholds if provided
     audit_dollar_threshold = None
@@ -2344,7 +2405,7 @@ DISCLAIMER: This tool is not affiliated with, endorsed by, or created by OpenRou
             print(f"Error: {error_msg}")
             sys.exit(1)
     
-    # Validate set-min/set-max/set amounts
+    # Validate set-min/set-max/set/add amounts
     if set_min_amount is not None:
         is_valid, error_msg = app.validate_limit_amount(set_min_amount)
         if not is_valid:
@@ -2368,8 +2429,16 @@ DISCLAIMER: This tool is not affiliated with, endorsed by, or created by OpenRou
             sys.exit(1)
         # Round to 2 decimal places to match API requirements
         set_amount = round(set_amount, 2)
+
+    if add_amount is not None:
+        is_valid, error_msg = app.validate_limit_amount(add_amount)
+        if not is_valid:
+            print(f"Error: Add {error_msg.lower()}")
+            sys.exit(1)
+        # Round to 2 decimal places to match API requirements
+        add_amount = round(add_amount, 2)
     
-    # Validate set-min/set-max/set arguments
+    # Validate set-min/set-max/set/add arguments
     if set_min_amount is not None:
         if not set_min_all and not set_min_hash:
             print("Error: set-min requires either a hash or --all flag.")
@@ -2418,19 +2487,38 @@ DISCLAIMER: This tool is not affiliated with, endorsed by, or created by OpenRou
                 print(f"Error: {error_msg}")
                 sys.exit(1)
     
-    if dry_run and not (set_min_amount is not None or set_max_amount is not None or set_amount is not None):
-        print("Error: --dry-run can only be used with set-min, set-max, or set commands.")
+    if add_amount is not None:
+        if not add_all and not add_hash:
+            print("Error: add requires either a hash or --all flag.")
+            sys.exit(1)
+        if add_all and add_hash:
+            print("Error: add cannot use both hash and --all flag.")
+            sys.exit(1)
+        if add_hash and len(add_hash) != 8:
+            print("Error: Hash must be exactly 8 characters.")
+            sys.exit(1)
+        if add_hash:
+            is_valid, error_msg = app.validate_hash_prefix(add_hash)
+            if not is_valid:
+                print(f"Error: {error_msg}")
+                sys.exit(1)
+    
+    if dry_run and not (set_min_amount is not None or set_max_amount is not None or set_amount is not None or add_amount is not None):
+        print("Error: --dry-run can only be used with set-min, set-max, set, or add commands.")
         sys.exit(1)
     # Normal operation
     try:
         app.run(show_info=show_info, show_audit=show_audit, audit_dollar_threshold=audit_dollar_threshold,
                 audit_percent_threshold=audit_percent_threshold, audit_quiet=audit_quiet, set_min_amount=set_min_amount, set_max_amount=set_max_amount,
                 set_amount=set_amount, set_min_hash=set_min_hash, set_max_hash=set_max_hash, set_hash=set_hash,
-                set_min_all=set_min_all, set_max_all=set_max_all, set_all=set_all, dry_run=dry_run,
+                set_min_all=set_min_all, set_max_all=set_max_all, set_all=set_all,
+                set_min_absolute=set_min_absolute, set_max_absolute=set_max_absolute, set_absolute=set_absolute,
+                add_amount=add_amount, add_hash=add_hash, add_all=add_all,
+                dry_run=dry_run,
                 create_name=create_name, create_amount=create_amount, delete_hash=delete_hash,
                 ignore_insecure_permissions=ignore_insecure_permissions, usage_csv=usage_csv, audit_csv=audit_csv,
-                set_min_csv=set_min_csv, set_max_csv=set_max_csv, set_csv=set_csv,
-                usage_json=usage_json, audit_json=audit_json, set_min_json=set_min_json, set_max_json=set_max_json, set_json=set_json)
+                set_min_csv=set_min_csv, set_max_csv=set_max_csv, set_csv=set_csv, add_csv=add_csv,
+                usage_json=usage_json, audit_json=audit_json, set_min_json=set_min_json, set_max_json=set_max_json, set_json=set_json, add_json=add_json)
     except KeyboardInterrupt:
         print("\nOperation cancelled by user.")
         sys.exit(0)

@@ -12,7 +12,7 @@ OpenRouter Control is a Python CLI for creating and managing OpenRouter API keys
 
 - Compact and detailed usage views
 - Create and delete API keys
-- Adjust per-key spending limits (`set`, `set-min`, `set-max`)
+- Adjust per-key spending limits (`set`, `set-min`, `set-max`, `add`)
 - Audit keys approaching their limits with optional thresholds
 - Configuration stored securely in a user specific directory
 
@@ -56,6 +56,7 @@ The tool automatically detects your operating system and adapts accordingly.
 | `set-min AMOUNT` | Increase limits so remaining budget is at least AMOUNT | ✓ |
 | `set-max AMOUNT` | Reduce limits to keep remaining budget under AMOUNT | ✓ |
 | `set AMOUNT` | Set remaining budget exactly to AMOUNT | ✓ |
+| `add AMOUNT` | Add AMOUNT to the current remaining budget | ✓ |
 | `config-path` | Print the path of the configuration file | |
 | `debuginfo` | Show diagnostic information for troubleshooting | |
 | `reset` | Remove the stored provisioning key | |
@@ -63,14 +64,16 @@ The tool automatically detects your operating system and adapts accordingly.
 
 All `set-*` and `set` commands accept `--hash HASH` to target a single key, `--all` to operate on all keys and `--dry-run` to preview changes.
 
+For `set-min`, `set-max`, and `set`, you can pass `--absolute` to treat the amount as an absolute remaining value as if usage were 0. This effectively uses new_limit = amount (instead of usage + amount), which is useful when you want to set limits independent of current usage.
+
 ## CSV and JSON Export
 
-The `usage`, `audit`, `set-min`, `set-max`, and `set` commands support CSV export via the `--csv FILENAME` option and JSON export via the `--json FILENAME` option. These files contain the same data shown in the tables. CSV output is formatted for spreadsheets while JSON output is convenient for other programs.
+The `usage`, `audit`, `set-min`, `set-max`, `set`, and `add` commands support CSV export via the `--csv FILENAME` option and JSON export via the `--json FILENAME` option. These files contain the same data shown in the tables. CSV output is formatted for spreadsheets while JSON output is convenient for other programs.
 
 **CSV Formats:**
 
 - `usage` and `audit`: Hash, Name, Usage, Limit, Remaining $, Remaining %
-- `set-min`, `set-max`, `set`: Hash, Name, Usage, Old Limit, New Limit, Remaining $, Remaining %, Adjustment
+- `set-min`, `set-max`, `set`, `add`: Hash, Name, Usage, Old Limit, New Limit, Remaining $, Remaining %, Adjustment
 
 ## Examples
 
@@ -102,10 +105,13 @@ python openrouter-control debuginfo
 ./openrouter-control set-min 5 --all --dry-run --csv proposed_min_adjustments.csv
 ./openrouter-control set-max 50 --hash abc12345 --csv max_adjustment.csv
 ./openrouter-control set 25 --all --dry-run --csv set_all_to_25.csv
+./openrouter-control set 25 --all --absolute --dry-run  # set remaining to $25 ignoring current usage
+./openrouter-control add 5 --hash abc12345 --csv add_adjustment.csv
 # JSON export examples
 ./openrouter-control usage --json usage.json
 ./openrouter-control audit 10 --json low_budget_keys.json
 ./openrouter-control set-min 5 --all --dry-run --json proposed_min_adjustments.json
+./openrouter-control add 5 --all --dry-run --json add_all_5.json
 ```
 
 ## Configuration File

@@ -18,7 +18,7 @@ The tool automatically detects the operating system and adapts:
 
 ## Command Dispatch
 
-`main()` defines subcommands for usage, info, audit, create, delete, limit management (`set-min`, `set-max`, `set`), as well as utility commands like `config-path`, `reset`, and `debuginfo`. Arguments are parsed and passed to `OpenRouterControl.run()` which implements the application logic. Commands that support CSV export (`usage`, `audit`, `set-min`, `set-max`, `set`) accept an optional `--csv FILENAME` argument to write results to a CSV file instead of or in addition to terminal output.
+`main()` defines subcommands for usage, info, audit, create, delete, limit management (`set-min`, `set-max`, `set`, `add`), as well as utility commands like `config-path`, `reset`, and `debuginfo`. Arguments are parsed and passed to `OpenRouterControl.run()` which implements the application logic. Commands that support CSV export (`usage`, `audit`, `set-min`, `set-max`, `set`, `add`) accept an optional `--csv FILENAME` argument to write results to a CSV file instead of or in addition to terminal output.
 
 ## API Operations
 
@@ -45,14 +45,14 @@ Several commands support CSV and JSON export via `--csv FILENAME` and `--json FI
 
 - `write_usage_table_csv` exports usage data with Hash, Name, Usage, Limit, Remaining $, Remaining % columns.
 - `write_remaining_table_csv` exports audit results with the same format as usage but filtered and sorted by remaining amounts.
-- `write_adjustment_table_csv` exports set command results with Hash, Name, Usage, Old Limit, New Limit, Remaining $, Remaining %, Adjustment columns.
+- `write_adjustment_table_csv` exports set command results (including `add`) with Hash, Name, Usage, Old Limit, New Limit, Remaining $, Remaining %, Adjustment columns.
 - `write_usage_table_json`, `write_remaining_table_json`, and `write_adjustment_table_json` produce the same information in JSON format.
 
 All CSV functions use Python's `csv.writer` with proper escaping for special characters in key names and consistent formatting for dollar amounts and percentages.
 
 ## Limit Adjustment
 
-`set-min`, `set-max` and `set` operate on either a single key (using an 8 character hash) or all keys. Each operation computes the new limit based on current usage and uses `update_api_key_limit` to apply changes. The `--dry-run` flag prints the adjustments without making API calls.
+`set-min`, `set-max`, `set`, and `add` operate on either a single key (using an 8 character hash) or all keys. Each operation computes the new limit based on current usage and uses `update_api_key_limit` to apply changes. The `--absolute` flag for `set-min`, `set-max`, and `set` treats the provided amount as the desired remaining assuming usage is 0 (i.e., new_limit = amount). The `--dry-run` flag prints the adjustments without making API calls.
 
 ## Workflow
 
