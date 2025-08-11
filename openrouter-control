@@ -1783,6 +1783,7 @@ class OpenRouterControl:
 
         if using_env_key:
             api_key = env_key.strip()
+            print(f"🔑 Using provisioning key from environment variable: {self.env_var_name}")
             # Validate the environment-supplied key
             print("🔍 Validating provisioning key from environment variable...")
             valid, error_msg = self.validate_provisioning_key(api_key)
@@ -1801,7 +1802,7 @@ class OpenRouterControl:
         elif 'provisioning_key' not in config:
             # Prompt for API key
             api_key = self.prompt_for_api_key()
-            
+            print(f"🔑 Using provisioning key entered interactively (not stored)")
             # The prompt_for_api_key method now handles validation internally
             # Get and display account info to confirm access
             account_info = self.get_account_info(api_key)
@@ -1812,7 +1813,6 @@ class OpenRouterControl:
             else:
                 print("❌ Error: Unable to retrieve account information.")
                 sys.exit(1)
-            
             # Store the key
             config['provisioning_key'] = api_key
             self.save_config(config)
@@ -1833,7 +1833,7 @@ class OpenRouterControl:
         else:
             # Use stored provisioning key
             api_key = config['provisioning_key']
-            
+            print(f"🔑 Using provisioning key from config file: {self.config_file}")
             # Validate stored key is still valid
             valid, error_msg = self.validate_provisioning_key(api_key)
             if not valid:
