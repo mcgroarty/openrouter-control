@@ -1,5 +1,7 @@
 # Design Overview
 
+This document contains implementation details and debugging information for moderately-skilled to advanced engineers. For general usage instructions and accessibility, see [README.md](README.md), which is kept accessible for moderately-skilled engineers.
+
 `openrouter-control` is a single Python script that manages OpenRouter API keys. The script uses `argparse` to provide several subcommands and stores a provisioning key in a JSON configuration file. All network operations are performed using the `requests` library.
 
 ## Configuration
@@ -8,6 +10,26 @@
 - The file `openrouter-control.json` stores the provisioning key unless one is
   supplied via the `OPENROUTER_PROVISIONING_KEY` environment variable.
 - Permissions are set to `600` to limit access to the current user (Unix/Linux/macOS only).
+
+### Multiple Configuration Files
+
+The `--suffix` global option enables management of multiple independent configuration files. When specified, the configuration filename becomes `openrouter-control-{suffix}.json` instead of the default `openrouter-control.json`.
+
+**Implementation Details:**
+
+- The suffix is passed to the `OpenRouterControl.__init__(config_suffix: Optional[str] = None)` constructor
+- Config file path determination occurs in `__init__()` using conditional string formatting
+- All file operations (read, write, existence checks, permissions, reset) automatically use the suffixed filename
+- Empty suffix (`--suffix ""`) falls back to default behavior
+- No validation is performed on suffix content - filesystem limitations apply naturally
+- Each suffixed config maintains independent provisioning keys and operates in complete isolation
+
+**Use Cases:**
+
+- Environment separation (dev/staging/prod provisioning keys)
+- Multi-tenant usage (personal/work accounts)
+- Testing and experimentation without affecting production configs
+- Shared system usage where multiple users need separate configs
 
 ### Cross-Platform Compatibility
 
@@ -18,7 +40,11 @@ The tool automatically detects the operating system and adapts:
 
 ## Command Dispatch
 
-`main()` defines subcommands for usage, info, audit, create, delete, limit management (`set-min`, `set-max`, `set`, `add`), as well as utility commands like `config-path`, `reset`, and `debuginfo`. Arguments are parsed and passed to `OpenRouterControl.run()` which implements the application logic. Commands that support CSV export (`usage`, `audit`, `set-min`, `set-max`, `set`, `add`) accept an optional `--csv FILENAME` argument to write results to a CSV file instead of or in addition to terminal output.
+`main()` defines subcommands for usage, info, audit, create, delete, limit management (`set-min`, `set-max`, `set`, `add`), as well as utility commands like `config-path`, `reset`, and `debuginfo`.
+
+Global options include `--ignore-insecure-permissions` and `--suffix`. The suffix option is processed before object instantiation and passed to the `OpenRouterControl` constructor to determine the configuration file path.
+
+Arguments are parsed and passed to `OpenRouterControl.run()` which implements the application logic. Commands that support CSV export (`usage`, `audit`, `set-min`, `set-max`, `set`, `add`) accept an optional `--csv FILENAME` argument to write results to a CSV file instead of or in addition to terminal output.
 
 ## API Operations
 

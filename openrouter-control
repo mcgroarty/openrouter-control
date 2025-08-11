@@ -44,10 +44,17 @@ VERSION = "1.0.0"
 
 
 class OpenRouterControl:
-    def __init__(self):
+    def __init__(self, config_suffix: Optional[str] = None):
         self.app_name = "openrouter-control"
         self.config_dir = Path(platformdirs.user_config_dir(self.app_name))
-        self.config_file = self.config_dir / "openrouter-control.json"
+        
+        # Determine config filename based on suffix
+        if config_suffix:
+            config_filename = f"openrouter-control-{config_suffix}.json"
+        else:
+            config_filename = "openrouter-control.json"
+        self.config_file = self.config_dir / config_filename
+        
         self.base_url = "https://openrouter.ai/api/v1"
         # Environment variable that can supply the provisioning key
         self.env_var_name = "OPENROUTER_PROVISIONING_KEY"
@@ -2188,6 +2195,8 @@ Examples:
     %(prog)s add 5 --hash abc12345 --dry-run         # Show what add would do without making changes
   %(prog)s reset             # Reset configuration (delete stored API key)
   %(prog)s config-path       # Show configuration file path
+  %(prog)s --suffix personal usage           # Use openrouter-control-personal.json config file
+  %(prog)s --suffix work create "Work Key" 50   # Create key using work-specific config file
 
 DISCLAIMER: This tool is not affiliated with, endorsed by, or created by OpenRouter.
             It is an independent tool designed to work with OpenRouter's API.
@@ -2200,6 +2209,11 @@ DISCLAIMER: This tool is not affiliated with, endorsed by, or created by OpenRou
         '--ignore-insecure-permissions',
         action='store_true',
         help='Continue even if config file has insecure permissions (NOT recommended)'
+    )
+    
+    parser.add_argument(
+        '--suffix',
+        help='Suffix to append to config filename (e.g., --suffix personal creates openrouter-control-personal.json)'
     )
     
     subparsers = parser.add_subparsers(dest='command', help='Available commands')
@@ -2284,7 +2298,7 @@ DISCLAIMER: This tool is not affiliated with, endorsed by, or created by OpenRou
     
     args = parser.parse_args()
     
-    app = OpenRouterControl()
+    app = OpenRouterControl(config_suffix=args.suffix)
     
     # Handle special commands
     if args.command == 'config-path':

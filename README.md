@@ -66,6 +66,30 @@ All `set-*` and `set` commands accept `--hash HASH` to target a single key, `--a
 
 For `set-min`, `set-max`, and `set`, you can pass `--absolute` to treat the amount as an absolute remaining value as if usage were 0. This effectively uses new_limit = amount (instead of usage + amount), which is useful when you want to set limits independent of current usage.
 
+## Multiple Configuration Files
+
+The `--suffix` option allows you to maintain separate configuration files for different purposes (e.g., personal, work, testing environments). When using `--suffix NAME`, the configuration file becomes `openrouter-control-NAME.json` instead of the default `openrouter-control.json`.
+
+```bash
+# Use default config file
+./openrouter-control usage
+
+# Use personal config file (openrouter-control-personal.json)
+./openrouter-control --suffix personal usage
+
+# Use work config file (openrouter-control-work.json)  
+./openrouter-control --suffix work create "Work Project" 100
+
+# Show config file path for specific suffix
+./openrouter-control --suffix personal config-path
+```
+
+Each suffixed configuration maintains its own provisioning key and operates independently. This is useful for:
+
+- Separating personal and work OpenRouter accounts
+- Managing different environments (dev, staging, prod)
+- Testing configurations without affecting your main setup
+
 ## CSV and JSON Export
 
 The `usage`, `audit`, `set-min`, `set-max`, `set`, and `add` commands support CSV export via the `--csv FILENAME` option and JSON export via the `--json FILENAME` option. These files contain the same data shown in the tables. CSV output is formatted for spreadsheets while JSON output is convenient for other programs.
@@ -85,6 +109,11 @@ The `usage`, `audit`, `set-min`, `set-max`, `set`, and `add` commands support CS
 ./openrouter-control set-min 5 --hash abc12345
 ./openrouter-control delete abc12345
 ./openrouter-control debuginfo
+
+# Using different configuration files
+./openrouter-control --suffix personal usage
+./openrouter-control --suffix work create "Work Key" 100
+./openrouter-control --suffix test reset
 ```
 
 ```powershell
@@ -95,6 +124,11 @@ python openrouter-control create "My Project" 50
 python openrouter-control set-min 5 --hash abc12345
 python openrouter-control delete abc12345
 python openrouter-control debuginfo
+
+# Using different configuration files
+python openrouter-control --suffix personal usage
+python openrouter-control --suffix work create "Work Key" 100
+python openrouter-control --suffix test reset
 ```
 
 ```bash
@@ -117,6 +151,8 @@ python openrouter-control debuginfo
 ## Configuration File
 
 The configuration file is stored in the directory reported by `platformdirs.user_config_dir("openrouter-control")`. Use `config-path` to print the exact path on your system. File permissions are set to owner read/write only.
+
+By default, the configuration file is named `openrouter-control.json`. When using the `--suffix` option, the file becomes `openrouter-control-{suffix}.json`, allowing you to maintain multiple independent configurations.
 
 ## Security Notes
 
